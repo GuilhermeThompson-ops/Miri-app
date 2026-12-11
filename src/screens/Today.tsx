@@ -14,6 +14,7 @@ import { SyncDot } from '../components/SyncDot'
 import { toast } from '../components/Toast'
 import { StudyCard } from '../components/StudyCard'
 import { checkUnlocks } from '../lib/goals'
+import { refreshAiLines, takeAiIntro, type AiCache } from '../lib/ai'
 
 function useNow() {
   const [n, setN] = useState(() => Date.now())
@@ -117,8 +118,24 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
   const mood: Mood = Date.now() < celebrateUntil ? 'celebrating' : Date.now() < proudUntil && baseMood !== 'celebrating' ? 'proud' : baseMood
   const overdue = data ? overdueItems(data.timeline, nowMin)[0] : undefined
   const cur = data ? currentItem(data.timeline, nowMin) : undefined
+  // falas escritas pela IA (quando ligadas); cobrança com tarefa atrasada continua com as frases fixas, que citam a tarefa
+  const aiMeta = useLiveQuery(() => db.meta.get('ai:lines'), [])
+  const ai = aiMeta?.value as AiCache | undefined
+  const line = useMemo(() => {
+    const pool = isToday && ai && ai.day === today ? ai.lines[mood] : undefined
+    if (mood !== 'nagging' && pool?.length && Math.random() < 0.8) return pool[Math.floor(Math.random() * pool.length)]
+    return dollLine(mood, { overdue: overdue?.name, current: cur?.name, left: data ? data.total - data.done : 0 })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const line = useMemo(() => dollLine(mood, { overdue: overdue?.name, current: cur?.name, left: data ? data.total - data.done : 0 }), [mood, overdue?.name, lineSeed])
+  }, [mood, overdue?.name, lineSeed, ai?.at, isToday])
+  useEffect(() => {
+    if (!isToday || !data) return
+    const t = setTimeout(() => { refreshAiLines() }, 3000)
+    return () => clearTimeout(t)
+  }, [isToday, data?.done, data?.total])
+  useEffect(() => {
+    if (ai?.day !== today) return
+    takeAiIntro().then((first) => { if (first) toast('Psst! I use AI now to write my cheers 💖 Private tasks stay secret') })
+  }, [ai?.day, today])
 
   const prevDone = useRef<number | null>(null)
   useEffect(() => {

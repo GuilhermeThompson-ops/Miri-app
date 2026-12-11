@@ -5,7 +5,7 @@ export type Mood = 'happy' | 'proud' | 'nagging' | 'sad' | 'sleepy' | 'celebrati
 
 export interface TimelineItem {
   key: string; type: 'block' | 'appointment'; id: string; name: string; emoji: string
-  start: string | null; end: string | null; category?: string | null; habitId?: string | null; done: boolean
+  start: string | null; end: string | null; category?: string | null; habitId?: string | null; done: boolean; private?: boolean
 }
 export interface HabitItem { habit: Habit; value: number; done: boolean }
 
@@ -24,11 +24,11 @@ export async function loadDay(day: string) {
   const timeline: TimelineItem[] = [
     ...todaysBlocks.map((b) => ({
       key: 'b' + b.id, type: 'block' as const, id: b.id, name: b.name, emoji: b.emoji || '✨',
-      start: b.start_time, end: b.end_time ?? null, category: b.category, habitId: b.habit_id, done: (ck.get(b.id)?.value ?? 0) > 0 || (!!b.habit_id && (ck.get(b.habit_id)?.value ?? 0) > 0),
+      start: b.start_time, end: b.end_time ?? null, category: b.category, habitId: b.habit_id, private: !!b.private, done: (ck.get(b.id)?.value ?? 0) > 0 || (!!b.habit_id && (ck.get(b.habit_id)?.value ?? 0) > 0),
     })),
     ...appts.filter(alive).map((a) => ({
       key: 'a' + a.id, type: 'appointment' as const, id: a.id, name: a.title, emoji: a.emoji || '📌',
-      start: a.start_time ?? null, end: a.end_time ?? null, done: (ck.get(a.id)?.value ?? 0) > 0,
+      start: a.start_time ?? null, end: a.end_time ?? null, private: !!a.private, done: (ck.get(a.id)?.value ?? 0) > 0,
     })),
   ].sort((x, y) => (toMinutes(x.start) ?? 9999) - (toMinutes(y.start) ?? 9999))
   const covered = new Set(todaysBlocks.map((b) => b.habit_id).filter(Boolean))
