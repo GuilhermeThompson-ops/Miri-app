@@ -8,11 +8,14 @@ import { haptic } from '../lib/haptics'
 import { Puppy, Heart } from '../components/Deco'
 import { toast } from '../components/Toast'
 import { disablePush, enablePush, sendTestPush } from '../lib/push'
+import { aiEnabled, refreshAiLines, setAiEnabled } from '../lib/ai'
 
 export function Settings({ email }: { email: string }) {
   const sync = useSyncExternalStore(syncStore.subscribe, syncStore.get)
   const [taps, setTaps] = useState(0)
   const [diag, setDiag] = useState<Record<string, string> | null>(null)
+  const [ai, setAi] = useState<boolean | null>(null)
+  useEffect(() => { aiEnabled().then(setAi) }, [])
   const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported')
 
   useEffect(() => {
@@ -67,6 +70,15 @@ export function Settings({ email }: { email: string }) {
             : <button className="btn soft small-btn" disabled={busy} onClick={test}>Send test notification</button>}
         </div>
       </div>
+
+      <ul className="list">
+        <li>
+          <span className="li-emoji">🧠</span>
+          <div><b>Smart cheers (AI)</b><small>Miri writes her lines with AI from today’s task names and numbers. Tasks marked private are never sent, and notes never leave the app.</small></div>
+          <input type="checkbox" role="switch" {...{ switch: '' }} aria-label="Smart cheers (AI)" checked={ai ?? true} disabled={ai == null}
+            onChange={async (e) => { const on = e.target.checked; setAi(on); await setAiEnabled(on); if (on) refreshAiLines(); toast(on ? 'Smart cheers ON 💖' : 'Smart cheers OFF. Back to my classic lines') }} />
+        </li>
+      </ul>
 
       <ul className="list">
         <li><span className="li-emoji">👤</span><div><b>Account</b><small>{email}</small></div></li>

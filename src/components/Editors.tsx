@@ -68,6 +68,7 @@ export function HabitEditor({ habit, open, onClose }: { habit?: Habit | null; op
       )}
       <Toggle label="Reminders" value={h.reminder ?? true} onChange={(reminder) => setH({ ...h, reminder })} />
       <Toggle label="Paused" value={h.paused ?? false} onChange={(paused) => setH({ ...h, paused })} />
+      <Toggle label="Private (Miri’s AI never sees the name)" value={h.private ?? false} onChange={(p) => setH({ ...h, private: p })} />
     </Sheet>
   )
 }
@@ -105,6 +106,7 @@ export function BlockEditor({ block, open, onClose, habits, defaultDay }: { bloc
         </select>
       </label>
       <Toggle label="Reminders" value={b.reminder ?? true} onChange={(reminder) => setB({ ...b, reminder })} />
+      <Toggle label="Private (Miri’s AI never sees the name)" value={b.private ?? false} onChange={(p) => setB({ ...b, private: p })} />
     </Sheet>
   )
 }
@@ -132,6 +134,7 @@ export function AppointmentEditor({ appt, open, onClose, defaultDay }: { appt?: 
       </div>
       <label className="field"><span>Notes</span><textarea rows={2} value={a.notes || ''} onChange={(e) => setA({ ...a, notes: e.target.value })} /></label>
       <Toggle label="Remind me" value={a.reminder ?? true} onChange={(reminder) => setA({ ...a, reminder })} />
+      <Toggle label="Private (Miri’s AI never sees the name)" value={a.private ?? false} onChange={(p) => setA({ ...a, private: p })} />
     </Sheet>
   )
 }

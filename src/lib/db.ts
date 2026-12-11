@@ -4,15 +4,15 @@ export interface Base { id: string; updated_at: string; created_at?: string; del
 export interface Habit extends Base {
   name: string; emoji?: string | null; days: number[]; time?: string | null
   kind: 'check' | 'count'; target?: number | null; unit?: string | null
-  paused: boolean; reminder: boolean; sort: number
+  paused: boolean; reminder: boolean; sort: number; private?: boolean
 }
 export interface Block extends Base {
   name: string; emoji?: string | null; days: number[]; start_time: string; end_time?: string | null
-  category?: string | null; habit_id?: string | null; reminder: boolean; sort: number
+  category?: string | null; habit_id?: string | null; reminder: boolean; sort: number; private?: boolean
 }
 export interface Appointment extends Base {
   title: string; emoji?: string | null; day: string; start_time?: string | null; end_time?: string | null
-  notes?: string | null; reminder: boolean
+  notes?: string | null; reminder: boolean; private?: boolean
 }
 export interface Checkin extends Base { item_type: 'block' | 'habit' | 'appointment'; item_id: string; day: string; value: number }
 export interface Setting extends Base { data: Record<string, unknown> }
