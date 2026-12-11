@@ -9,6 +9,7 @@ import { addDays, dayKey, greeting, nowMinutes, prettyDay, toMinutes, weekStart,
 import { currentItem, dollLine, loadDay, moodFor, overdueItems, setHabitValue, toggleHabit, toggleItem, type HabitItem, type Mood, type TimelineItem } from '../lib/logic'
 import { db, type Appointment, type Block, type Habit } from '../lib/db'
 import { haptic } from '../lib/haptics'
+import { Tick } from '../components/Tick'
 import { SyncDot } from '../components/SyncDot'
 import { toast } from '../components/Toast'
 import { StudyCard } from '../components/StudyCard'
@@ -54,6 +55,7 @@ function Row({ item, onToggle, onEdit, isNow }: { item: TimelineItem; onToggle: 
           <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
           {item.done && <span className="check-burst"><Heart size={10} /><Heart size={8} /><Heart size={9} /></span>}
         </span>
+        <Tick />
       </div>
     </li>
   )
@@ -72,14 +74,14 @@ function HabitChip({ it, onToggle, onSet, onEdit }: { it: HabitItem; onToggle: (
           <div className="drops">
             {Array.from({ length: target }, (_, i) => (
               <button key={i} className={i < it.value ? 'on' : ''} aria-label={`${i + 1} glasses`}
-                onClick={() => { haptic(); onSet(i < it.value ? i : i + 1) }}>💧</button>
+                onClick={() => { haptic(); onSet(i < it.value ? i : i + 1) }}>💧<Tick /></button>
             ))}
           </div>
         ) : (
           <div className="stepper">
             <button onClick={() => { haptic(); onSet(it.value - 1) }} aria-label="minus one">−</button>
             <div className="bar"><i style={{ width: `${Math.min(100, (it.value / target) * 100)}%` }} /></div>
-            <button onClick={() => { haptic(); onSet(it.value + 1) }} aria-label="plus one">+1</button>
+            <button onClick={() => { haptic(); onSet(it.value + 1) }} aria-label="plus one">+1<Tick /></button>
             <button onClick={() => { haptic(); onSet(it.value + 5) }} aria-label="plus five">+5</button>
           </div>
         )}
@@ -91,6 +93,7 @@ function HabitChip({ it, onToggle, onSet, onEdit }: { it: HabitItem; onToggle: (
       <span className="habit-emoji">{h.emoji}</span>
       <b>{h.name}</b>
       <span className={`check small ${it.done ? 'on' : ''}`} aria-hidden><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+      <Tick />
     </div>
   )
 }

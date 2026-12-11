@@ -12,6 +12,7 @@ import { Toasts } from './components/Toast'
 import { startSyncLoop, syncNow, scheduleSync } from './lib/sync'
 import { onLocalChange } from './lib/db'
 import { haptic } from './lib/haptics'
+import { Tick } from './components/Tick'
 import { ensurePush } from './lib/push'
 
 type Tab = 'today' | 'plan' | 'history' | 'settings'
@@ -78,10 +79,11 @@ export default function App() {
             {i === 2 && (
               <button className="tab-add" aria-label="Add something" onClick={() => { haptic(); setTab('today'); setAddSignal((n) => n + 1) }}>
                 <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+                <Tick />
               </button>
             )}
             <button className={tab === t ? 'on' : ''} onClick={() => { if (t !== tab) { haptic(); setTab(t); window.scrollTo({ top: 0 }) } }} aria-current={tab === t}>
-              {ICONS[t]}<span>{LABELS[t]}</span>
+              {ICONS[t]}<span>{LABELS[t]}</span><Tick />
             </button>
           </Fragment>
         ))}

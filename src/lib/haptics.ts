@@ -15,7 +15,13 @@ function ensure() {
   document.body.append(input, label)
   return label
 }
+// No iOS 26.5+ o tique só sai com toque físico direto num switch real. Os botões
+// principais levam um <Tick /> invisível por cima; quando ele foi tocado, o tique
+// já saiu pelo sistema e aqui não fazemos nada (evita tique duplo nas versões antigas).
+let nativeAt = 0
+export function markNativeTick() { nativeAt = Date.now() }
 export function haptic(times = 1) {
+  if (Date.now() - nativeAt < 700) return
   try {
     if ('vibrate' in navigator) { navigator.vibrate(times > 1 ? [12, 60, 12] : 12); return }
     const l = ensure()

@@ -1,7 +1,7 @@
 /* Service worker do Miri: guarda a casca do app para abrir sem internet. */
-const VERSION = '3202970988';
+const VERSION = '4926c05080';
 const CACHE = 'miri-' + VERSION;
-const FILES = ["/","/assets/fredoka-latin-600-normal-C4zohCW5.woff2","/assets/fredoka-latin-600-normal-CcrEjrB4.woff","/assets/index-CJXgaynU.js","/assets/index-CcqDWwua.css","/assets/nunito-latin-500-normal-B5klmw3Q.woff","/assets/nunito-latin-500-normal-EugFkASW.woff2","/assets/nunito-latin-700-normal-Dort48En.woff2","/assets/nunito-latin-700-normal-OcDqTBcA.woff","/assets/nunito-latin-800-normal-D-J0wlBY.woff","/assets/nunito-latin-800-normal-Dz8SOQK_.woff2","/doll/celebrating.png","/doll/gym.png","/doll/happy.png","/doll/nagging.png","/doll/proud.png","/doll/sad.png","/doll/sleepy.png","/doll/studying.png","/favicon.png","/icons/apple-touch-icon.png","/icons/icon-192.png","/icons/icon-512.png","/icons/maskable-512.png","/manifest.webmanifest"];
+const FILES = ["/","/assets/fredoka-latin-600-normal-C4zohCW5.woff2","/assets/fredoka-latin-600-normal-CcrEjrB4.woff","/assets/index-Cm05bo4R.js","/assets/index-CnIzovZA.css","/assets/nunito-latin-500-normal-B5klmw3Q.woff","/assets/nunito-latin-500-normal-EugFkASW.woff2","/assets/nunito-latin-700-normal-Dort48En.woff2","/assets/nunito-latin-700-normal-OcDqTBcA.woff","/assets/nunito-latin-800-normal-D-J0wlBY.woff","/assets/nunito-latin-800-normal-Dz8SOQK_.woff2","/doll/celebrating.png","/doll/gym.png","/doll/happy.png","/doll/nagging.png","/doll/proud.png","/doll/sad.png","/doll/sleepy.png","/doll/studying.png","/favicon.png","/icons/apple-touch-icon.png","/icons/icon-192.png","/icons/icon-512.png","/icons/maskable-512.png","/manifest.webmanifest"];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

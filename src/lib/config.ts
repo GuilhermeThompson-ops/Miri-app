@@ -1,6 +1,6 @@
 // Nome provisório do app: troque aqui e no manifest/index.html.
 export const APP_NAME = 'Miri'
-export const APP_VERSION = '0.4.0'
+export const APP_VERSION = '0.4.1'
 export const TZ = 'Europe/London'
 // Chave publicável: feita para ficar no cliente. A proteção real é o RLS no banco.
 export const SUPABASE_URL = 'https://blxpwuhagjrgdjykngki.supabase.co'

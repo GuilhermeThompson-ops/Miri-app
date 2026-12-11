@@ -452,3 +452,8 @@ h1 { font-size: 34px; line-height: 1.05; }
 .tip { margin-top: 12px; }
 .fa-note { margin: 10px 2px 0; font-size: 12.5px; font-weight: 700; color: var(--muted); }
 .fa-note.done { color: var(--pink-strong); }
+
+/* Tique háptico no iOS 26.5+: switch real, invisível, cobrindo a área de toque */
+.tl-card, .habit, .drops button, .stepper button, .tabbar button { position: relative; }
+.tick { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; z-index: 3; cursor: pointer; -webkit-tap-highlight-color: transparent; clip-path: inset(0 round var(--tick-r, 20px)); }
+.drops .tick, .tabbar .tick, .stepper .tick { --tick-r: 999px; }
