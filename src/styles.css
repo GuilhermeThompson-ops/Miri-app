@@ -685,3 +685,40 @@ h1 { font-size: 34px; line-height: 1.05; }
   .today-cols .col-habits .habit.count { grid-column: 1 / -1; }
 }
 .notify-prefs li > .seg button { padding: 0 14px; min-height: 40px; }
+
+/* ===== UX: nada cortado, nada espremido (13/12) ===== */
+/* folhas: filhos não encolhem (a fileira de emojis sumia quando o conteúdo passava da altura) */
+.sheet-body > * { flex-shrink: 0; }
+/* linha do tempo: nome longo quebra em vez de empurrar o cartão para fora da tela */
+.tl-row { grid-template-columns: 44px minmax(0, 1fr); }
+.tl-text b { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; overflow-wrap: break-word; text-wrap: pretty; }
+/* hábitos: o círculo de marcar vira um selo no canto e o nome ganha a largura toda */
+.habit:not(.count) { align-items: center; padding: 12px 34px 12px 12px; }
+.habit:not(.count) b { text-wrap: pretty; overflow-wrap: break-word; min-width: 0; }
+.habit:not(.count) .check.small { position: absolute; top: 9px; right: 9px; width: 22px; height: 22px; border-width: 2px; }
+.habit:not(.count) .check.small svg { width: 13px; height: 13px; stroke-width: 3.5; }
+.habit-head b { flex: 1; min-width: 0; }
+/* semana por hábito: nome inteiro, em até duas linhas */
+.wk-grid { column-gap: 4px; row-gap: 8px; }
+.wk-name { white-space: normal; overflow: visible; text-overflow: clip; font-size: 12.5px; line-height: 1.2; overflow-wrap: break-word; padding-right: 4px; }
+.wk-cell { width: 22px; height: 22px; border-radius: 8px; font-size: 13px; }
+.top { min-height: 0; }
+.book b { min-width: 0; overflow-wrap: break-word; line-height: 1.2; }
+.book .btn { flex: none; min-height: 40px; padding: 0 14px; font-size: 15px; }
+/* telas estreitas: iPhone com Zoom de Tela (320 pt), SE, tela dividida no iPad */
+@media (max-width: 359px) {
+  .screen { padding-left: calc(var(--safe-l) + 12px); padding-right: calc(var(--safe-r) + 12px); }
+  .habits { grid-template-columns: 1fr; }
+  .week-strip, .days { gap: 3px; }
+  .drops { grid-template-columns: repeat(4, 1fr); row-gap: 4px; }
+  .notify-prefs li > .seg { flex: 0 0 100%; margin-left: 52px; }
+  h1 { font-size: 30px; }
+}
+.finished li .link { flex: none; min-height: 40px; }
+/* iPad deitado e telas grandes: Progress usa a largura, com grades de 3 */
+@media (min-width: 1000px) {
+  .screen:has(.history) { max-width: 980px; }
+  .report-grid { grid-template-columns: repeat(3, 1fr); }
+  .badges { grid-template-columns: repeat(3, 1fr); }
+}
+@media (min-width: 1300px) { .badges { grid-template-columns: repeat(4, 1fr); } }

@@ -194,9 +194,9 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
     <div className="today">
       <header className="top">
         <div>
-          <p className="eyebrow">{isToday ? `${greeting(nowMin)}${name ? `, ${name}` : ''}` : 'Looking at'} <Flower size={14} /></p>
+          <p className="eyebrow">{isToday ? `${greeting(nowMin)}${name ? `, ${name}` : ''}` : day < today ? 'Looking back' : 'Coming up'} <Flower size={14} /></p>
           <h1>{isToday ? 'Today' : prettyDay(day).split(',')[0]}</h1>
-          <p className="muted small">{prettyDay(day)}</p>
+          {isToday && <p className="muted small">{prettyDay(day)}</p>}
         </div>
         <SyncDot />
       </header>
@@ -228,14 +228,17 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
       {isToday && <WhatsNew />}
       {isToday && <RemindersNudge />}
 
-      {data && <LevelPicker day={day} level={level} rest={rest} />}
-      {rest ? <RestCard /> : data && <>
-        {isToday && <div className="shortcuts">
+      {/* ordem pensada pelo uso: o que fazer agora, atalhos, depois o ajuste do dia */}
+      {!rest && data && isToday && <>
+        <NextUp next={next} onDone={(t) => { cheer(false); toggleItem(t, day) }} onMore={openActions} onStart={(t) => requestFocus(focusFor(t))} />
+        <div className="shortcuts">
           <button className="btn soft" onClick={() => { haptic(); requestFocus(next ? focusFor(next.item) : {}) }}>⏱️ Focus</button>
           <button className="btn soft" onClick={() => { haptic(); setHubOpen(true) }}>📚 Study Hub</button>
           <button className="btn soft span2" onClick={() => { haptic(); setProcOpen(true) }}>🫠 I’m procrastinating</button>
-        </div>}
-        {isToday && <NextUp next={next} onDone={(t) => { cheer(false); toggleItem(t, day) }} onMore={openActions} onStart={(t) => requestFocus(focusFor(t))} />}
+        </div>
+      </>}
+      {data && <LevelPicker day={day} level={level} rest={rest} />}
+      {rest ? <RestCard /> : data && <>
         <Priorities ids={data.priorities} timeline={data.timeline} habits={data.habitItems} onPick={() => setReorgOpen(true)} />
         <button className="btn soft wide reorg-btn" onClick={() => { haptic(); setReorgOpen(true) }}>🔀 Reorganize my day</button>
       </>}

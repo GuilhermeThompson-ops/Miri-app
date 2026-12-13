@@ -66,7 +66,7 @@ export function StudyHub({ open, onClose }: { open: boolean; onClose: () => void
           {finished.length > 0 && <>
             <h4 className="small">Finished ({finished.length}) 🎉</h4>
             <ul className="list finished">
-              {finished.map((b) => <li key={b.id}><span aria-hidden>📕</span><b>{b.title}</b><small>{shortDay(b.finished_on!)}</small>
+              {finished.map((b) => <li key={b.id}><span aria-hidden>📕</span><div><b>{b.title}</b><small>Finished {shortDay(b.finished_on!)}</small></div>
                 <button className="link small" onClick={() => { haptic(); reopenBook(b) }}>Reading again</button></li>)}
             </ul>
           </>}

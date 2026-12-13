@@ -47,7 +47,7 @@ export function History() {
 
       {view === 'week' && data && (
         <div className="card">
-          <div className="wk-grid" style={{ gridTemplateColumns: `minmax(0,1fr) repeat(7, 28px)` }}>
+          <div className="wk-grid" style={{ gridTemplateColumns: `minmax(0,1fr) repeat(7, 24px)` }}>
             <span />
             {data.days.map((d) => <small key={d} className={d === today ? 'today-col' : ''}>{WEEKDAYS_LETTER[weekdayOf(d)]}</small>)}
             {data.habits.map((h) => (
