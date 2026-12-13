@@ -18,6 +18,7 @@ import { newBadges } from '../lib/reports'
 import { refreshAiLines, takeAiIntro, type AiCache } from '../lib/ai'
 import { WhatsNew } from '../components/WhatsNew'
 import { Procrastinating } from '../components/Procrastinating'
+import { StudyHub } from '../components/StudyHub'
 import { requestFocus, type FocusRequest } from '../lib/focus'
 import { ItemActions, LevelPicker, NextUp, Priorities, Reorganize, RemindersNudge, RestCard, pickNext } from '../components/DayControls'
 
@@ -118,6 +119,7 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
   const [action, setAction] = useState<{ id: string; name: string; emoji: string; start?: string | null; skipped?: boolean; from?: string; editable: boolean; edit: () => void } | null>(null)
   const [reorgOpen, setReorgOpen] = useState(false)
   const [procOpen, setProcOpen] = useState(false)
+  const [hubOpen, setHubOpen] = useState(false)
   useEffect(() => { if (addSignal) setAddOpen(true) }, [addSignal])
   const isToday = day === today
   const nowMin = nowMinutes(new Date(now))
@@ -230,7 +232,8 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
       {rest ? <RestCard /> : data && <>
         {isToday && <div className="shortcuts">
           <button className="btn soft" onClick={() => { haptic(); requestFocus(next ? focusFor(next.item) : {}) }}>⏱️ Focus</button>
-          <button className="btn soft" onClick={() => { haptic(); setProcOpen(true) }}>🫠 I’m procrastinating</button>
+          <button className="btn soft" onClick={() => { haptic(); setHubOpen(true) }}>📚 Study Hub</button>
+          <button className="btn soft span2" onClick={() => { haptic(); setProcOpen(true) }}>🫠 I’m procrastinating</button>
         </div>}
         {isToday && <NextUp next={next} onDone={(t) => { cheer(false); toggleItem(t, day) }} onMore={openActions} onStart={(t) => requestFocus(focusFor(t))} />}
         <Priorities ids={data.priorities} timeline={data.timeline} habits={data.habitItems} onPick={() => setReorgOpen(true)} />
@@ -266,6 +269,7 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
       <p className="hint">Tap to check off · hold for more</p>
       </>}
 
+      <StudyHub open={hubOpen} onClose={() => setHubOpen(false)} />
       <Procrastinating open={procOpen} onClose={() => setProcOpen(false)} day={day} next={next ? focusFor(next.item) : null} openReorganize={() => setReorgOpen(true)} />
       <ItemActions target={action} day={day} priorities={data?.priorities || []} onClose={() => setAction(null)} onEdit={() => action?.edit()} />
       <Reorganize open={reorgOpen} onClose={() => setReorgOpen(false)} timeline={data?.timeline || []} habits={data?.habitItems || []}

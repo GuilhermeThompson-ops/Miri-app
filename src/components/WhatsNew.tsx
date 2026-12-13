@@ -4,9 +4,12 @@ import { haptic } from '../lib/haptics'
 
 // Novidades da versão: aparece uma vez, some com "Got it". Texto curto, para ela, sem jargão.
 export const WHATS_NEW = {
-  id: '0.8',
+  id: '0.9',
   title: 'New: plan your day your way 🎀',
   items: [
+    'Study Hub: Functional Skills and General English, with your own categories. Tap ▶ to focus on one.',
+    'Reading is simple now: just the book’s name, a daily check, and a shelf of finished books 📚',
+    'Goals for the week, month or year. Most of them fill up by themselves.',
     'Progress now has a Report: consistency, study hours, gym and reading days, compared with last week, month or year.',
     'Your garden blooms on good days (80% or your Minimum). Badges celebrate milestones, including Comeback Girl 🦋',
     'Focus timer: 5, 15, 25, 50 minutes or your own. Pause anytime, lock your phone, study minutes save themselves.',

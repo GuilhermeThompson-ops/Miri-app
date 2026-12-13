@@ -19,7 +19,7 @@ export interface Appointment extends Base {
 }
 export interface Checkin extends Base { item_type: 'block' | 'habit' | 'appointment'; item_id: string; day: string; value: number }
 export interface Setting extends Base { data: Record<string, unknown> }
-export interface StudyType extends Base { name: string; emoji?: string | null; sort: number }
+export interface StudyType extends Base { name: string; emoji?: string | null; sort: number; grp?: string | null }
 export interface StudyPlan extends Base { weekday: number; type_id: string; minutes: number }
 export interface StudySession extends Base { type_id?: string | null; day: string; minutes: number; started_at?: string | null; note?: string | null }
 export interface RewardType extends Base { name: string; emoji?: string | null; sort: number }
@@ -27,10 +27,14 @@ export interface Reward extends Base { type_id?: string | null; name: string; em
 export interface RewardUnlock extends Base { reward_id: string; period_key: string; state: 'unlocked' | 'redeemed'; unlocked_at?: string | null; redeemed_at?: string | null }
 /** Estado do dia: nível, descanso e ajustes. id = '<user_id>:<YYYY-MM-DD>' */
 export interface DayRow extends Base { day: string; level: Level; rest: boolean; adjustments: Record<string, Adjustment>; priorities?: string[] }
+export interface Book extends Base { title: string; started_on?: string | null; finished_on?: string | null }
+export type GoalMetric = 'steps' | 'study_hours' | 'study_days' | 'gym_days' | 'read_days' | 'good_days' | 'books'
+export interface GoalStep { id: string; title: string; done: boolean }
+export interface Goal extends Base { title: string; emoji?: string | null; period: 'week' | 'month' | 'year'; period_key: string; metric: GoalMetric; target?: number | null; steps: GoalStep[] }
 export interface Outbox { seq?: number; table: SyncTable; id: string }
 export interface Meta { key: string; value: unknown }
 
-export const SYNC_TABLES = ['habits', 'routine_blocks', 'appointments', 'checkins', 'settings', 'study_session_types', 'study_plan', 'study_sessions', 'reward_types', 'rewards', 'reward_unlocks', 'days'] as const
+export const SYNC_TABLES = ['habits', 'routine_blocks', 'appointments', 'checkins', 'settings', 'study_session_types', 'study_plan', 'study_sessions', 'reward_types', 'rewards', 'reward_unlocks', 'days', 'books', 'goals'] as const
 export type SyncTable = typeof SYNC_TABLES[number]
 
 class MiriDB extends Dexie {
@@ -46,6 +50,8 @@ class MiriDB extends Dexie {
   rewards!: Table<Reward, string>
   reward_unlocks!: Table<RewardUnlock, string>
   days!: Table<DayRow, string>
+  books!: Table<Book, string>
+  goals!: Table<Goal, string>
   outbox!: Table<Outbox, number>
   meta!: Table<Meta, string>
   constructor() {
@@ -68,6 +74,7 @@ class MiriDB extends Dexie {
       reward_unlocks: 'id, reward_id, updated_at',
     })
     this.version(3).stores({ days: 'id, day, updated_at' })
+    this.version(4).stores({ books: 'id, updated_at', goals: 'id, period_key, updated_at' })
   }
 }
 
@@ -80,7 +87,7 @@ type RowOf<T extends SyncTable> =
   T extends 'habits' ? Habit : T extends 'routine_blocks' ? Block : T extends 'appointments' ? Appointment :
   T extends 'checkins' ? Checkin : T extends 'study_session_types' ? StudyType : T extends 'study_plan' ? StudyPlan :
   T extends 'study_sessions' ? StudySession : T extends 'reward_types' ? RewardType : T extends 'rewards' ? Reward :
-  T extends 'reward_unlocks' ? RewardUnlock : T extends 'days' ? DayRow : Setting
+  T extends 'reward_unlocks' ? RewardUnlock : T extends 'days' ? DayRow : T extends 'books' ? Book : T extends 'goals' ? Goal : Setting
 
 /** grava local, marca updated_at e põe na fila de sincronização */
 export async function save<T extends SyncTable>(table: T, row: Omit<RowOf<T>, 'updated_at'> & { updated_at?: string }) {

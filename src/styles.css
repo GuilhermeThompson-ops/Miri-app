@@ -538,7 +538,7 @@ h1 { font-size: 34px; line-height: 1.05; }
 .procr-mission b { font-size: 17px; color: var(--ink); }
 @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
 /* todo botão com o tique háptico precisa conter o switch invisível */
-.btn, .chips button, .action-list > button, .rest-toggle, .level-seg button { position: relative; }
+.btn, .chips button, .action-list > button, .rest-toggle, .level-seg button, .seg button, :has(> .tick) { position: relative; }
 
 /* E3: relatório e conquistas */
 .period-seg { margin-bottom: 12px; }
@@ -562,3 +562,34 @@ h1 { font-size: 34px; line-height: 1.05; }
 .badge small { color: var(--muted); font-weight: 700; font-size: 12.5px; }
 .badge .bar { display: block; height: 6px; border-radius: 99px; background: var(--bg2); overflow: hidden; margin-top: 4px; }
 .badge .bar em { display: block; height: 100%; background: var(--pink-fill); }
+
+/* E4: Study Hub, livros, metas */
+.shortcuts .span2 { grid-column: 1 / -1; }
+.tabs5 button { font-size: 13px; padding: 0 2px; }
+.hub { display: flex; flex-direction: column; gap: 14px; }
+.hub-week { background: var(--bg); border-radius: 18px; padding: 14px; display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 4px 10px; }
+.hub-week b { font-family: 'Fredoka', sans-serif; font-size: 30px; color: var(--pink-text); }
+.hub-week span { font-weight: 800; color: var(--ink-2); }
+.hub-week .bar { grid-column: 1 / -1; }
+.bar { display: block; }
+.bar em { display: block; height: 100%; background: linear-gradient(90deg, #FFA6CC, var(--pink-fill)); border-radius: 99px; }
+.hub-group h3 { margin: 4px 4px 8px; font-size: 16px; color: #5E4683; }
+.hub-row { display: flex; align-items: center; gap: 10px; }
+.hub-name { flex: 1; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; text-align: left; min-height: 52px; align-items: center; color: var(--ink); }
+.hub-name span { grid-row: 1 / 3; font-size: 22px; }
+.hub-name small { color: var(--muted); font-weight: 700; font-size: 12.5px; }
+.book { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 12px; }
+.book b { flex: 1; }
+.book-add { display: flex; gap: 8px; }
+.book-add input { flex: 1; min-height: 48px; border-radius: 14px; border: 1.5px solid var(--line); padding: 0 14px; font: inherit; font-size: 17px; background: #fff; color: var(--ink); }
+.finished li { display: flex; align-items: center; gap: 10px; }
+.finished li b { flex: 1; }
+.goal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.goal-title { display: flex; gap: 8px; align-items: center; text-align: left; font-size: 16px; color: var(--ink); min-height: 44px; }
+.goal-head small, .goal-num { color: var(--muted); font-weight: 800; font-size: 12.5px; }
+.goal-num { display: block; margin-top: 6px; }
+.goal.done { background: linear-gradient(160deg, #FFF, #FFF1E6); }
+.steps-list { list-style: none; padding: 0; margin: 8px 0 0; }
+.steps-list li { min-height: 40px; display: flex; align-items: center; gap: 8px; }
+.steps-list input { accent-color: var(--pink-strong); width: 22px; height: 22px; }
+.steps-list .done { text-decoration: line-through; color: var(--muted); }

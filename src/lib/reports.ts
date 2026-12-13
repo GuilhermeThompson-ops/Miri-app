@@ -104,7 +104,7 @@ const steps = (id: string, emoji: string, value: number, marks: number[], title:
   marks.map((m) => ({ id: `${id}-${m}`, emoji, title: title(m), detail: detail(m), got: value >= m, progress: Math.min(1, value / m) }))
 
 /** Conquistas são marcos, não pontos. */
-export function badgesFrom(days: DayReport[], today: string): Badge[] {
+export function badgesFrom(days: DayReport[], today: string, booksDone = 0): Badge[] {
   const studyH = days.reduce((a, d) => a + d.studyMin, 0) / 60
   const gym = days.filter((d) => d.gym).length
   const read = days.filter((d) => d.read).length
@@ -124,14 +124,15 @@ export function badgesFrom(days: DayReport[], today: string): Badge[] {
     ...steps('study', '📚', studyH, [1, 5, 10, 25, 50, 100], (n) => `${n} ${n === 1 ? 'hour' : 'hours'} of study`, () => 'From your Focus and study timers'),
     ...steps('gym', '💪', gym, [5, 10, 25, 50], (n) => `${n} gym days`, () => 'Every workout counts'),
     ...steps('read', '📖', read, [7, 30, 100], (n) => `${n} reading days`, () => 'A little every day'),
+    ...steps('books', '📕', booksDone, [1, 5, 10], (n) => n === 1 ? 'First book finished' : `${n} books finished`, () => 'From your Reading list'),
   ]
 }
 
 export async function allTimeBadges(today = dayKey()) {
   const first = (await db.checkins.orderBy('day').first())?.day ?? today
   const from = first < addDays(today, -730) ? addDays(today, -730) : first
-  const raw = await loadRaw(from, today)
-  return badgesFrom(buildDays(raw, from, today, today), today)
+  const [raw, books] = await Promise.all([loadRaw(from, today), db.books.toArray()])
+  return badgesFrom(buildDays(raw, from, today, today), today, books.filter((b) => !b.deleted_at && b.finished_on).length)
 }
 
 /** Conquistas novas desde a última olhada. Na primeira vez só memoriza (não enche de avisos). */

@@ -5,9 +5,10 @@ import { habitHistory, streaks } from '../lib/logic'
 import { haptic } from '../lib/haptics'
 import { Garden } from '../components/Garden'
 import { RewardsView } from './Rewards'
+import { GoalsView } from '../components/Goals'
 import { allTimeBadges, report, type Summary } from '../lib/reports'
 
-type Range = 'garden' | 'report' | 'badges' | 'rewards'
+type Range = 'garden' | 'report' | 'goals' | 'badges' | 'rewards'
 type Period = 'week' | 'month' | 'year'
 const level = (r: number) => (r <= 0 ? 0 : r < 0.34 ? 1 : r < 0.67 ? 2 : r < 1 ? 3 : 4)
 
@@ -32,11 +33,11 @@ export function History() {
   return (
     <div className="history">
       <header className="top"><div><p className="eyebrow">Consistency is cute</p><h1>Progress</h1></div></header>
-      <div className="seg">
-        {(['garden', 'report', 'badges', 'rewards'] as Range[]).map((r) => <button key={r} className={range === r ? 'on' : ''} onClick={() => { haptic(); setRange(r) }}>{r[0].toUpperCase() + r.slice(1)}</button>)}
+      <div className="seg tabs5">
+        {(['garden', 'report', 'goals', 'badges', 'rewards'] as Range[]).map((r) => <button key={r} className={range === r ? 'on' : ''} onClick={() => { haptic(); setRange(r) }}>{r[0].toUpperCase() + r.slice(1)}</button>)}
       </div>
 
-      {range === 'rewards' ? <RewardsView /> : range === 'badges' ? <Badges list={badges} /> : <>
+      {range === 'rewards' ? <RewardsView /> : range === 'goals' ? <GoalsView /> : range === 'badges' ? <Badges list={badges} /> : <>
       {range === 'report' && <div className="seg small period-seg">
         {(['week', 'month', 'year'] as Period[]).map((p) => <button key={p} className={period === p ? 'on' : ''} onClick={() => { haptic(); setPeriod(p) }}>{p === 'week' ? 'This week' : p === 'month' ? 'This month' : 'Last 12 months'}</button>)}
       </div>}
