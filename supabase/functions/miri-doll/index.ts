@@ -1,4 +1,4 @@
-// Miri: escreve as falas do dia da boneca com IA (Claude), a partir de um resumo curto do dia.
+// Miri: escreve as falas do dia da boneca com IA (Claude Haiku 5.5), a partir de um resumo curto do dia.
 // Cuidados de privacidade:
 // - Só chega aqui o que o app manda: títulos de tarefas NÃO privadas, números e humor. Nunca notas.
 // - Tarefas marcadas como privadas chegam só como contagem.
@@ -9,7 +9,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk'
 import { z } from 'npm:zod'
 import { zodOutputFormat } from 'npm:@anthropic-ai/sdk/helpers/zod'
 
-const MODEL = 'claude-opus-5-5'
+const MODEL = 'claude-haiku-5-5'
 const MOODS = ['happy', 'proud', 'celebrating', 'sleepy', 'studying', 'gym', 'sad'] as const
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type', 'access-control-allow-methods': 'POST, OPTIONS' }
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'content-type': 'application/json' } })
