@@ -53,7 +53,7 @@ export function History() {
               <div className="contents" key={h.id}>
                 <span className="wk-name">{h.emoji} {h.name}</span>
                 {data.days.map((d) => {
-                  const sch = h.days.includes(weekdayOf(d))
+                  const sch = data.isScheduled(h, d)
                   const ok = sch && data.isDone(h, d)
                   return <i key={d} className={`wk-cell ${!sch ? 'off' : ok ? 'ok' : d < today ? 'miss' : ''}`}>{ok ? '♥' : ''}</i>
                 })}

@@ -7,7 +7,7 @@ import { haptic } from '../lib/haptics'
 const BLOOMS = ['🌸', '🌺', '🌻', '🌼', '💐', '🌷', '🪷']
 const HABIT_BLOOMS = ['🌹', '🌻', '🌼', '🌺', '🪻', '🌸', '💐', '🏵️', '🌷', '🍀', '🪷', '🌵']
 
-type Hist = { habits: Habit[]; days: string[]; isDone: (h: Habit, d: string) => boolean; perDay: { day: string; scheduled: number; done: number }[] }
+type Hist = { habits: Habit[]; days: string[]; isDone: (h: Habit, d: string) => boolean; isScheduled: (h: Habit, d: string) => boolean; perDay: { day: string; scheduled: number; done: number }[] }
 
 function plant(r: number, day: string) {
   if (r <= 0) return null
@@ -32,7 +32,7 @@ export function Garden({ data, today, monthLabel }: { data: Hist; today: string;
       const blooms: { h: Habit; emoji: string }[] = []
       let allPerfect = data.habits.length > 0
       data.habits.forEach((h, i) => {
-        const sch = days.filter((d) => h.days.includes(weekdayOf(d)))
+        const sch = days.filter((d) => data.isScheduled(h, d))
         const ok = sch.length > 0 && sch.every((d) => d <= today && data.isDone(h, d))
         if (ok) blooms.push({ h, emoji: HABIT_BLOOMS[i % HABIT_BLOOMS.length] })
         else if (sch.length) allPerfect = false

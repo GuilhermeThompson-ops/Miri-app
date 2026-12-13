@@ -1,14 +1,17 @@
 import Dexie, { type Table } from 'dexie'
+import type { Adjustment, Level, LevelMap, ScheduleVersion } from './calc'
 
 export interface Base { id: string; updated_at: string; created_at?: string; deleted_at?: string | null }
 export interface Habit extends Base {
   name: string; emoji?: string | null; days: number[]; time?: string | null
   kind: 'check' | 'count'; target?: number | null; unit?: string | null
   paused: boolean; reminder: boolean; sort: number; private?: boolean
+  levels?: LevelMap; history?: ScheduleVersion[]
 }
 export interface Block extends Base {
   name: string; emoji?: string | null; days: number[]; start_time: string; end_time?: string | null
   category?: string | null; habit_id?: string | null; reminder: boolean; sort: number; private?: boolean
+  paused?: boolean; levels?: LevelMap; history?: ScheduleVersion[]
 }
 export interface Appointment extends Base {
   title: string; emoji?: string | null; day: string; start_time?: string | null; end_time?: string | null
@@ -22,10 +25,12 @@ export interface StudySession extends Base { type_id?: string | null; day: strin
 export interface RewardType extends Base { name: string; emoji?: string | null; sort: number }
 export interface Reward extends Base { type_id?: string | null; name: string; emoji?: string | null; habit_id?: string | null; goal: number; period: 'week' | 'month'; active: boolean }
 export interface RewardUnlock extends Base { reward_id: string; period_key: string; state: 'unlocked' | 'redeemed'; unlocked_at?: string | null; redeemed_at?: string | null }
+/** Estado do dia: nível, descanso e ajustes. id = '<user_id>:<YYYY-MM-DD>' */
+export interface DayRow extends Base { day: string; level: Level; rest: boolean; adjustments: Record<string, Adjustment> }
 export interface Outbox { seq?: number; table: SyncTable; id: string }
 export interface Meta { key: string; value: unknown }
 
-export const SYNC_TABLES = ['habits', 'routine_blocks', 'appointments', 'checkins', 'settings', 'study_session_types', 'study_plan', 'study_sessions', 'reward_types', 'rewards', 'reward_unlocks'] as const
+export const SYNC_TABLES = ['habits', 'routine_blocks', 'appointments', 'checkins', 'settings', 'study_session_types', 'study_plan', 'study_sessions', 'reward_types', 'rewards', 'reward_unlocks', 'days'] as const
 export type SyncTable = typeof SYNC_TABLES[number]
 
 class MiriDB extends Dexie {
@@ -40,6 +45,7 @@ class MiriDB extends Dexie {
   reward_types!: Table<RewardType, string>
   rewards!: Table<Reward, string>
   reward_unlocks!: Table<RewardUnlock, string>
+  days!: Table<DayRow, string>
   outbox!: Table<Outbox, number>
   meta!: Table<Meta, string>
   constructor() {
@@ -61,6 +67,7 @@ class MiriDB extends Dexie {
       rewards: 'id, updated_at',
       reward_unlocks: 'id, reward_id, updated_at',
     })
+    this.version(3).stores({ days: 'id, day, updated_at' })
   }
 }
 
@@ -73,7 +80,7 @@ type RowOf<T extends SyncTable> =
   T extends 'habits' ? Habit : T extends 'routine_blocks' ? Block : T extends 'appointments' ? Appointment :
   T extends 'checkins' ? Checkin : T extends 'study_session_types' ? StudyType : T extends 'study_plan' ? StudyPlan :
   T extends 'study_sessions' ? StudySession : T extends 'reward_types' ? RewardType : T extends 'rewards' ? Reward :
-  T extends 'reward_unlocks' ? RewardUnlock : Setting
+  T extends 'reward_unlocks' ? RewardUnlock : T extends 'days' ? DayRow : Setting
 
 /** grava local, marca updated_at e põe na fila de sincronização */
 export async function save<T extends SyncTable>(table: T, row: Omit<RowOf<T>, 'updated_at'> & { updated_at?: string }) {

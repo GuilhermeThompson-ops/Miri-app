@@ -1,13 +1,14 @@
-import { Fragment, useEffect, useState } from 'react'
-import type { Session } from '@supabase/supabase-js'
+import { Fragment, Suspense, lazy, useEffect, useState } from 'react'
+import type { Session } from './lib/supabase'
 import { supabase } from './lib/supabase'
 import { isIOS, isStandalone } from './lib/env'
 import { Install } from './screens/Install'
 import { Login } from './screens/Login'
 import { Today } from './screens/Today'
-import { Plan } from './screens/Plan'
-import { History } from './screens/History'
-import { Settings } from './screens/Settings'
+// Abas fora de Today carregam sob demanda: a abertura do app fica mais leve.
+const Plan = lazy(() => import('./screens/Plan').then((m) => ({ default: m.Plan })))
+const History = lazy(() => import('./screens/History').then((m) => ({ default: m.History })))
+const Settings = lazy(() => import('./screens/Settings').then((m) => ({ default: m.Settings })))
 import { Toasts } from './components/Toast'
 import { startSyncLoop, syncNow, scheduleSync } from './lib/sync'
 import { onLocalChange } from './lib/db'
@@ -69,9 +70,11 @@ export default function App() {
     <div className="app">
       <main className="screen" key={tab}>
         {tab === 'today' && <Today name={name} addSignal={addSignal} />}
-        {tab === 'plan' && <Plan />}
-        {tab === 'history' && <History />}
-        {tab === 'settings' && <Settings email={session.user.email || ''} />}
+        <Suspense fallback={<p className="empty">…</p>}>
+          {tab === 'plan' && <Plan />}
+          {tab === 'history' && <History />}
+          {tab === 'settings' && <Settings email={session.user.email || ''} />}
+        </Suspense>
       </main>
       <nav className="tabbar">
         {(Object.keys(LABELS) as Tab[]).map((t, i) => (

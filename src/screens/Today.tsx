@@ -15,6 +15,7 @@ import { toast } from '../components/Toast'
 import { StudyCard } from '../components/StudyCard'
 import { checkUnlocks } from '../lib/goals'
 import { refreshAiLines, takeAiIntro, type AiCache } from '../lib/ai'
+import { WhatsNew } from '../components/WhatsNew'
 
 function useNow() {
   const [n, setN] = useState(() => Date.now())
@@ -121,12 +122,16 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
   // falas escritas pela IA (quando ligadas); cobrança com tarefa atrasada continua com as frases fixas, que citam a tarefa
   const aiMeta = useLiveQuery(() => db.meta.get('ai:lines'), [])
   const ai = aiMeta?.value as AiCache | undefined
+  // Só escolhe a fala depois que o dia carregou (antes disso dizia "Nothing planned yet" por engano)
+  // e escolhe de novo quando muda o que falta fazer.
+  const left = data ? data.total - data.done : null
   const line = useMemo(() => {
+    if (left == null) return ''
     const pool = isToday && ai && ai.day === today ? ai.lines[mood] : undefined
     if (mood !== 'nagging' && pool?.length && Math.random() < 0.8) return pool[Math.floor(Math.random() * pool.length)]
-    return dollLine(mood, { overdue: overdue?.name, current: cur?.name, left: data ? data.total - data.done : 0 })
+    return dollLine(mood, { overdue: overdue?.name, current: cur?.name, left })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mood, overdue?.name, lineSeed, ai?.at, isToday])
+  }, [mood, overdue?.name, lineSeed, ai?.at, isToday, left])
   useEffect(() => {
     if (!isToday || !data) return
     const t = setTimeout(() => { refreshAiLines() }, 3000)
@@ -194,6 +199,8 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
           </div>
         </div>
       </section>
+
+      {isToday && <WhatsNew />}
 
       <StudyCard day={day} isToday={isToday} onStudied={() => { setPulse((p) => p + 1); setProudUntil(Date.now() + 2600) }} />
 

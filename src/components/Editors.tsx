@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Sheet } from './Sheet'
-import { remove, save, uid, type Appointment, type Block, type Habit } from '../lib/db'
+import { db, remove, save, uid, type Appointment, type Block, type Habit } from '../lib/db'
+import { withHistory } from '../lib/calc'
 import { WEEKDAYS_LETTER, dayKey } from '../lib/dates'
 import { haptic } from '../lib/haptics'
 import { toast } from './Toast'
@@ -49,7 +50,9 @@ export function HabitEditor({ habit, open, onClose }: { habit?: Habit | null; op
       actions={<>
         {habit && <button className="btn ghost danger" onClick={async () => { await remove('habits', habit.id); haptic(); toast('Habit deleted'); onClose() }}>Delete</button>}
         <button className="btn primary" disabled={!ok} onClick={async () => {
-          await save('habits', { ...(h as Habit), id: h.id || uid(), name: h.name!.trim() }); haptic(); onClose()
+          const next = { ...(h as Habit), id: h.id || uid(), name: h.name!.trim() }
+          const prev = h.id ? await db.habits.get(h.id) : null
+          await save('habits', withHistory(prev, next, dayKey())); haptic(); onClose()
         }}>Save</button>
       </>}>
       <label className="field"><span>Name</span><input value={h.name || ''} placeholder="e.g. Skin care" onChange={(e) => setH({ ...h, name: e.target.value })} /></label>
@@ -67,7 +70,7 @@ export function HabitEditor({ habit, open, onClose }: { habit?: Habit | null; op
         </div>
       )}
       <Toggle label="Reminders" value={h.reminder ?? true} onChange={(reminder) => setH({ ...h, reminder })} />
-      <Toggle label="Paused" value={h.paused ?? false} onChange={(paused) => setH({ ...h, paused })} />
+      <Toggle label="Paused (your history stays safe)" value={h.paused ?? false} onChange={(paused) => setH({ ...h, paused })} />
       <Toggle label="Private (Miri’s AI never sees the name)" value={h.private ?? false} onChange={(p) => setH({ ...h, private: p })} />
     </Sheet>
   )
@@ -84,7 +87,9 @@ export function BlockEditor({ block, open, onClose, habits, defaultDay }: { bloc
       actions={<>
         {block && <button className="btn ghost danger" onClick={async () => { await remove('routine_blocks', block.id); haptic(); toast('Block deleted'); onClose() }}>Delete</button>}
         <button className="btn primary" disabled={!ok} onClick={async () => {
-          await save('routine_blocks', { ...(b as Block), id: b.id || uid(), name: b.name!.trim() }); haptic(); onClose()
+          const next = { ...(b as Block), id: b.id || uid(), name: b.name!.trim() }
+          const prev = b.id ? await db.routine_blocks.get(b.id) : null
+          await save('routine_blocks', withHistory(prev, next, dayKey())); haptic(); onClose()
         }}>Save</button>
       </>}>
       <label className="field"><span>Name</span><input value={b.name || ''} placeholder="e.g. Study English" onChange={(e) => setB({ ...b, name: e.target.value })} /></label>
@@ -106,6 +111,7 @@ export function BlockEditor({ block, open, onClose, habits, defaultDay }: { bloc
         </select>
       </label>
       <Toggle label="Reminders" value={b.reminder ?? true} onChange={(reminder) => setB({ ...b, reminder })} />
+      <Toggle label="Paused (your history stays safe)" value={b.paused ?? false} onChange={(paused) => setB({ ...b, paused })} />
       <Toggle label="Private (Miri’s AI never sees the name)" value={b.private ?? false} onChange={(p) => setB({ ...b, private: p })} />
     </Sheet>
   )

@@ -1,4 +1,6 @@
-import { db, save, uid, type Appointment, type Block, type Checkin, type Habit } from './db'
+import { db, save, uid, type Appointment, type Block, type Checkin, type DayRow, type Habit } from './db'
+import { plannedFor, scheduleOn, type DayState } from './calc'
+import { supabase } from './supabase'
 import { addDays, nowMinutes, toMinutes, weekdayOf } from './dates'
 
 export type Mood = 'happy' | 'proud' | 'nagging' | 'sad' | 'sleepy' | 'celebrating' | 'studying' | 'gym'
@@ -12,19 +14,37 @@ export interface HabitItem { habit: Habit; value: number; done: boolean }
 export const checkinId = (itemId: string, day: string) => `${itemId}@${day}`
 const alive = <T extends { deleted_at?: string | null }>(r: T) => !r.deleted_at
 
+/** id do estado do dia: estável entre aparelhos para não duplicar linhas offline */
+async function dayRowId(day: string) {
+  const { data } = await supabase.auth.getSession()
+  return `${data.session?.user.id ?? 'local'}:${day}`
+}
+
+export async function getDayState(day: string): Promise<DayRow | undefined> {
+  const rows = await db.days.where('day').equals(day).toArray()
+  return rows.find(alive)
+}
+
+export async function setDayState(day: string, patch: Partial<Pick<DayRow, 'level' | 'rest' | 'adjustments'>>) {
+  const prev = await getDayState(day)
+  const id = prev?.id ?? await dayRowId(day)
+  return save('days', { level: 'full', rest: false, adjustments: {}, ...(prev || {}), ...patch, id, day, deleted_at: null } as DayRow)
+}
+
 export async function loadDay(day: string) {
-  const wd = weekdayOf(day)
-  const [blocks, appts, checkins, habits] = await Promise.all([
+  const [blocks, appts, checkins, habits, dayRow] = await Promise.all([
     db.routine_blocks.toArray(), db.appointments.where('day').equals(day).toArray(),
-    db.checkins.where('day').equals(day).toArray(), db.habits.toArray(),
+    db.checkins.where('day').equals(day).toArray(), db.habits.toArray(), getDayState(day),
   ])
+  const state: DayState | null = dayRow ? { level: dayRow.level, rest: dayRow.rest, adjustments: dayRow.adjustments } : null
   const ck = new Map<string, Checkin>()
   for (const c of checkins) if (alive(c)) ck.set(c.item_id, c)
-  const todaysBlocks = blocks.filter(alive).filter((b) => b.days.includes(wd))
+  const blockPlan = plannedFor(blocks, day, state)
+  const todaysBlocks = blockPlan.map((p) => p.item)
   const timeline: TimelineItem[] = [
-    ...todaysBlocks.map((b) => ({
+    ...blockPlan.map(({ item: b, moved }) => ({
       key: 'b' + b.id, type: 'block' as const, id: b.id, name: b.name, emoji: b.emoji || '✨',
-      start: b.start_time, end: b.end_time ?? null, category: b.category, habitId: b.habit_id, private: !!b.private, done: (ck.get(b.id)?.value ?? 0) > 0 || (!!b.habit_id && (ck.get(b.habit_id)?.value ?? 0) > 0),
+      start: moved || b.start_time, end: moved ? null : b.end_time ?? null, category: b.category, habitId: b.habit_id, private: !!b.private, done: (ck.get(b.id)?.value ?? 0) > 0 || (!!b.habit_id && (ck.get(b.habit_id)?.value ?? 0) > 0),
     })),
     ...appts.filter(alive).map((a) => ({
       key: 'a' + a.id, type: 'appointment' as const, id: a.id, name: a.title, emoji: a.emoji || '📌',
@@ -32,15 +52,16 @@ export async function loadDay(day: string) {
     })),
   ].sort((x, y) => (toMinutes(x.start) ?? 9999) - (toMinutes(y.start) ?? 9999))
   const covered = new Set(todaysBlocks.map((b) => b.habit_id).filter(Boolean))
-  const habitItems: HabitItem[] = habits.filter(alive).filter((h) => !h.paused && h.days.includes(wd) && !covered.has(h.id))
-    .sort((a, b) => a.sort - b.sort)
-    .map((h) => {
+  const habitItems: HabitItem[] = plannedFor(habits, day, state).filter((p) => !covered.has(p.id))
+    .sort((a, b) => a.item.sort - b.item.sort)
+    .map(({ item: h, target }) => {
       const value = ck.get(h.id)?.value ?? 0
-      return { habit: h, value, done: h.kind === 'count' ? value >= (h.target || 1) : value > 0 }
+      const goal = target || h.target || 1
+      return { habit: { ...h, target: h.kind === 'count' ? goal : h.target }, value, done: h.kind === 'count' ? value >= goal : value > 0 }
     })
   const total = timeline.length + habitItems.length
   const done = timeline.filter((t) => t.done).length + habitItems.filter((h) => h.done).length
-  return { timeline, habitItems, total, done, allHabits: habits.filter(alive), blocks: blocks.filter(alive) }
+  return { timeline, habitItems, total, done, state, allHabits: habits.filter(alive), blocks: blocks.filter(alive) }
 }
 
 async function setCheck(itemType: Checkin['item_type'], itemId: string, day: string, value: number) {
@@ -119,39 +140,48 @@ export function dollLine(mood: Mood, ctx: { overdue?: string; current?: string; 
 }
 
 // ---------- histórico ----------
-export interface DayStat { day: string; scheduled: number; done: number }
+export interface DayStat { day: string; scheduled: number; done: number; rest?: boolean }
 
 export async function habitHistory(from: string, to: string) {
-  const [habits, checkins] = await Promise.all([db.habits.toArray(), db.checkins.where('day').between(from, to, true, true).toArray()])
-  const live = habits.filter(alive).filter((h) => !h.paused).sort((a, b) => a.sort - b.sort)
-  const doneMap = new Map<string, number>()
-  for (const c of checkins) if (alive(c) && c.item_type === 'habit') doneMap.set(checkinId(c.item_id, c.day), c.value)
-  const isDone = (h: Habit, day: string) => {
-    const v = doneMap.get(checkinId(h.id, day)) ?? 0
-    return h.kind === 'count' ? v >= (h.target || 1) : v > 0
-  }
+  const [habits, checkins, dayRows] = await Promise.all([
+    db.habits.toArray(), db.checkins.where('day').between(from, to, true, true).toArray(),
+    db.days.where('day').between(from, to, true, true).toArray(),
+  ])
+  const states = new Map<string, DayState>()
+  for (const r of dayRows) if (alive(r)) states.set(r.day, { level: r.level, rest: r.rest, adjustments: r.adjustments })
   const days: string[] = []
   for (let d = from; d <= to; d = addDays(d, 1)) days.push(d)
+  // a agenda de cada dia vem da versão que valia naquele dia (pausar ou mudar dias não reescreve o passado)
+  const plans = new Map<string, Map<string, number | null>>()
+  for (const day of days) plans.set(day, new Map(plannedFor(habits, day, states.get(day)).map((p) => [p.id, p.target])))
+  const shown = habits.filter((h) => days.some((d) => plans.get(d)!.has(h.id)) || (alive(h) && !h.paused)).sort((a, b) => a.sort - b.sort)
+  const doneMap = new Map<string, number>()
+  for (const c of checkins) if (alive(c) && c.item_type === 'habit') doneMap.set(checkinId(c.item_id, c.day), c.value)
+  const isScheduled = (h: Habit, day: string) => !!plans.get(day)?.has(h.id)
+  const isDone = (h: Habit, day: string) => {
+    const v = doneMap.get(checkinId(h.id, day)) ?? 0
+    const goal = plans.get(day)?.get(h.id) ?? h.target ?? 1
+    return h.kind === 'count' ? v >= (goal || 1) : v > 0
+  }
   const perDay: DayStat[] = days.map((day) => {
-    const wd = weekdayOf(day)
-    const sch = live.filter((h) => h.days.includes(wd))
-    return { day, scheduled: sch.length, done: sch.filter((h) => isDone(h, day)).length }
+    const sch = shown.filter((h) => isScheduled(h, day))
+    return { day, scheduled: sch.length, done: sch.filter((h) => isDone(h, day)).length, rest: !!states.get(day)?.rest }
   })
-  return { habits: live, days, isDone, perDay }
+  return { habits: shown, days, isDone, isScheduled, perDay }
 }
 
 export async function streaks(h: Habit, today: string) {
   const from = addDays(today, -400)
   const cks = await db.checkins.where('item_id').equals(h.id).toArray()
   const done = new Set(cks.filter((c) => alive(c) && (h.kind === 'count' ? c.value >= (h.target || 1) : c.value > 0)).map((c) => c.day))
-  let best = 0, run = 0, current = 0
+  let best = 0, run = 0
   for (let d = from; d <= today; d = addDays(d, 1)) {
-    if (!h.days.includes(weekdayOf(d))) continue
+    const s = scheduleOn(h, d)
+    if (!s || s.paused || !s.days.includes(weekdayOf(d))) continue
     if (done.has(d)) { run++; best = Math.max(best, run) }
     else if (d !== today) run = 0
   }
-  current = run
-  return { current, best }
+  return { current: run, best }
 }
 
 export async function addAppointment(a: Omit<Appointment, 'id' | 'updated_at' | 'reminder'> & { id?: string }) {

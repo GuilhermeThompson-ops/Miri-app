@@ -91,7 +91,7 @@ export function refreshAiLines(): Promise<void> {
         done: items.filter((i) => i.done && !i.priv).map((i) => i.name),
         pending: items.filter((i) => !i.done && !i.priv).map((i) => i.name),
       }
-      const { data, error } = await supabase.functions.invoke('miri-doll', { body })
+      const { data, error } = await supabase.functions.invoke<{ lines?: AiLines }>('miri-doll', { body })
       if (error || !data?.lines) return
       await setMeta(CACHE_KEY, { day: today, at: Date.now(), done: d.done, total: d.total, lines: data.lines as AiLines } satisfies AiCache)
     } catch { /* sem IA agora, a boneca usa as falas fixas */ }

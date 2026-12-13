@@ -2,6 +2,7 @@
 // Chamado pelo Cron a cada minuto com o cabeçalho x-cron-secret, ou pelo app (usuária logada) com {"test": true}.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import webpush from 'npm:web-push@3.6.7'
+import { plannedFor, type DayState } from '../_shared/calc.ts'
 
 const APP_URL = 'https://miri-app.pages.dev/'
 const TZ = 'Europe/London'
@@ -86,26 +87,34 @@ async function bridgeFraseAFrase(user: string, now: ReturnType<typeof london>) {
 
 async function runForUser(user: string, subs: Sub[], now: ReturnType<typeof london>) {
   const quiet = now.min >= 21 * 60 + 30 || now.min < 5 * 60 + 30
-  const [{ data: blocks }, { data: appts }, { data: habits }, { data: cks }] = await Promise.all([
+  const [{ data: blocks }, { data: appts }, { data: habits }, { data: cks }, { data: dayRow }] = await Promise.all([
     sb.from('miri_routine_blocks').select('*').eq('user_id', user).is('deleted_at', null),
     sb.from('miri_appointments').select('*').eq('user_id', user).eq('day', now.day).is('deleted_at', null),
     sb.from('miri_habits').select('*').eq('user_id', user).is('deleted_at', null),
     sb.from('miri_checkins').select('item_id,value').eq('user_id', user).eq('day', now.day).is('deleted_at', null),
+    sb.from('miri_days').select('level,rest,adjustments').eq('user_id', user).eq('day', now.day).is('deleted_at', null).maybeSingle(),
   ])
+  // mesma regra do app: nível do dia, descanso, pausados, pular, mover e agenda por versão
+  const state = (dayRow as DayState | null) ?? null
+  const skip = (id: string) => !!state?.adjustments?.[id]?.skip
+  const todayBlocks = plannedFor(blocks || [], now.day, state).filter((p) => !skip(p.id))
+  const todayHabits = plannedFor(habits || [], now.day, state).filter((p) => !skip(p.id))
   const done = new Set((cks || []).filter((c) => Number(c.value) > 0).map((c) => c.item_id))
   type It = { key: string; name: string; emoji: string; start: number; end: number; wake: boolean }
   const items: It[] = []
-  for (const b of blocks || []) {
-    if (!b.reminder || !b.days.includes(now.wd) || done.has(b.id) || (b.habit_id && done.has(b.habit_id))) continue
-    const s = toMin(b.start_time)!; items.push({ key: b.id, name: b.name, emoji: b.emoji || '✨', start: s, end: toMin(b.end_time) ?? s + 30, wake: /wake/i.test(b.name) })
+  for (const { item: b, moved, minutes } of todayBlocks) {
+    if (!b.reminder || done.has(b.id) || (b.habit_id && done.has(b.habit_id))) continue
+    const s = toMin(moved || b.start_time)!
+    const end = minutes ? s + minutes : moved ? s + 30 : toMin(b.end_time) ?? s + 30
+    items.push({ key: b.id, name: b.name, emoji: b.emoji || '✨', start: s, end, wake: /wake/i.test(b.name) })
   }
   for (const a of appts || []) {
     if (!a.reminder || !a.start_time || done.has(a.id)) continue
     const s = toMin(a.start_time)!; items.push({ key: a.id, name: a.title, emoji: a.emoji || '📌', start: s - 60, end: s, wake: false })
   }
-  const covered = new Set((blocks || []).filter((b) => b.days.includes(now.wd)).map((b) => b.habit_id).filter(Boolean))
-  for (const h of habits || []) {
-    if (!h.reminder || h.paused || !h.time || !h.days.includes(now.wd) || covered.has(h.id) || done.has(h.id)) continue
+  const covered = new Set(todayBlocks.map((p) => p.item.habit_id).filter(Boolean))
+  for (const { item: h } of todayHabits) {
+    if (!h.reminder || !h.time || covered.has(h.id) || done.has(h.id)) continue
     const s = toMin(h.time)!; items.push({ key: h.id, name: h.name, emoji: h.emoji || '🌱', start: s, end: s + 60, wake: false })
   }
   let sent = 0
