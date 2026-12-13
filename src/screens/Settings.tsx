@@ -8,6 +8,7 @@ import { haptic } from '../lib/haptics'
 import { Puppy, Heart } from '../components/Deco'
 import { toast } from '../components/Toast'
 import { disablePush, enablePush, sendTestPush } from '../lib/push'
+import { getTheme, setTheme, type Theme } from '../lib/theme'
 import { aiEnabled, refreshAiLines, setAiEnabled } from '../lib/ai'
 
 export function Settings({ email }: { email: string }) {
@@ -16,6 +17,7 @@ export function Settings({ email }: { email: string }) {
   const [diag, setDiag] = useState<Record<string, string> | null>(null)
   const [ai, setAi] = useState<boolean | null>(null)
   useEffect(() => { aiEnabled().then(setAi) }, [])
+  const [theme, setThemeState] = useState<Theme>(getTheme())
   const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported')
 
   useEffect(() => {
@@ -64,10 +66,21 @@ export function Settings({ email }: { email: string }) {
         <Puppy size={52} />
         <div>
           <b>Reminders</b>
-          <p className="small muted">I’ll nudge you only about what’s still pending, Duolingo style. {perm === 'granted' ? 'Allowed ✅' : ''}</p>
+          <p className="small muted">I’ll nudge you only about what’s still open, right when it matters. {perm === 'granted' ? 'Allowed ✅' : ''}</p>
           {perm !== 'granted'
             ? <button className="btn primary small-btn" disabled={busy} onClick={askNotifications}>Allow reminders</button>
             : <button className="btn soft small-btn" disabled={busy} onClick={test}>Send test notification</button>}
+        </div>
+      </div>
+
+      <div className="card theme-card">
+        <b>Look</b>
+        <div className="seg small" role="radiogroup" aria-label="Look">
+          {(['auto', 'light', 'dark'] as Theme[]).map((t) => (
+            <button key={t} role="radio" aria-checked={theme === t} className={theme === t ? 'on' : ''} onClick={() => { haptic(); setTheme(t); setThemeState(t) }}>
+              {t === 'auto' ? 'Like my iPhone' : t === 'light' ? 'Light 🌸' : 'Dark 🌙'}
+            </button>
+          ))}
         </div>
       </div>
 
