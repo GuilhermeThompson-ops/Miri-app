@@ -16,6 +16,8 @@ export interface Block extends Base {
 export interface Appointment extends Base {
   title: string; emoji?: string | null; day: string; start_time?: string | null; end_time?: string | null
   notes?: string | null; reminder: boolean; private?: boolean
+  /** minutos de antecedência do aviso (padrão 60) e aviso na véspera às 19:00 */
+  lead_min?: number; eve?: boolean
 }
 export interface Checkin extends Base { item_type: 'block' | 'habit' | 'appointment'; item_id: string; day: string; value: number }
 export interface Setting extends Base { data: Record<string, unknown> }

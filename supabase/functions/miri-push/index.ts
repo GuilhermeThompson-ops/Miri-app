@@ -4,6 +4,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import webpush from 'npm:web-push@3.6.7'
 import { plannedFor, type DayState } from '../_shared/calc.ts'
+import { isQuiet, notifyPrefsId, readPrefs, type Tone } from '../_shared/notify.ts'
 
 const APP_URL = 'https://miri-app.pages.dev/'
 const TZ = 'Europe/London'
@@ -35,6 +36,14 @@ const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
 const START = [
   (n: string, e: string) => [`${e} ${n}`, pick(['It’s time! Let’s go 💪', 'Your future self is watching 👀', 'Tap in, babe. You’ve got this 💖'])],
   (n: string, e: string) => [`Time for ${n} ${e}`, pick(['Right now. Not in 5 minutes 😤', 'Quick start, big win ✨', 'Let’s make Miri proud 🌸'])],
+]
+const START_SWEET = [
+  (n: string, e: string) => [`${e} ${n}`, pick(['Whenever you’re ready, it’s time 🌸', 'Small start, big hug from me 💖', 'Just the first step. That’s all ✨'])],
+  (n: string, e: string) => [`Time for ${n} ${e}`, pick(['You’ve got this, love 💕', 'Two minutes counts. Start soft 🌷', 'I’m right here with you 🫶'])],
+]
+const NAG_SWEET = [
+  (n: string, e: string) => [`${n} is still waiting ${e}`, pick(['No pressure. Even the Minimum counts 🌱', 'Want to make it shorter? Hold it in the app 💖', 'A tiny bit is still a win ✨'])],
+  (n: string, e: string) => [`Still time for ${n} ${e}`, pick(['Be kind to yourself and start small 🌸', 'Your garden is cheering for you 🌷', 'Five minutes? I believe in you 💕'])],
 ]
 const NAG = [
   (n: string, e: string) => [`Ahem… ${n}? ${e}`, pick(['Still not checked. I’m waiting 😤', 'Don’t make me come over there 💢', 'Two minutes. Just start. GO ⚡'])],
@@ -86,15 +95,22 @@ async function bridgeFraseAFrase(user: string, now: ReturnType<typeof london>) {
   return true
 }
 
+const leadLabel = (m: number) => m >= 1440 ? 'tomorrow' : m >= 60 ? `in ${m / 60} hour${m === 60 ? '' : 's'}` : `in ${m} min`
+const nextDay = (d: string) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10) }
+
 async function runForUser(user: string, subs: Sub[], now: ReturnType<typeof london>) {
-  const quiet = now.min >= 21 * 60 + 30 || now.min < 5 * 60 + 30
-  const [{ data: blocks }, { data: appts }, { data: habits }, { data: cks }, { data: dayRow }] = await Promise.all([
+  const tomorrow = nextDay(now.day)
+  const [{ data: blocks }, { data: allAppts }, { data: habits }, { data: cks }, { data: dayRow }, { data: prefRow }] = await Promise.all([
     sb.from('miri_routine_blocks').select('*').eq('user_id', user).is('deleted_at', null),
-    sb.from('miri_appointments').select('*').eq('user_id', user).eq('day', now.day).is('deleted_at', null),
+    sb.from('miri_appointments').select('*').eq('user_id', user).in('day', [now.day, tomorrow]).is('deleted_at', null),
     sb.from('miri_habits').select('*').eq('user_id', user).is('deleted_at', null),
     sb.from('miri_checkins').select('item_id,value').eq('user_id', user).eq('day', now.day).is('deleted_at', null),
     sb.from('miri_days').select('level,rest,adjustments').eq('user_id', user).eq('day', now.day).is('deleted_at', null).maybeSingle(),
+    sb.from('miri_settings').select('data,deleted_at').eq('id', notifyPrefsId(user)).maybeSingle(),
   ])
+  const prefs = readPrefs(prefRow && !prefRow.deleted_at ? prefRow.data : null)
+  const quiet = isQuiet(prefs, now.min)
+  const tone: Tone = prefs.tone
   // mesma regra do app: nível do dia, descanso, pausados, pular, mover e agenda por versão
   const state = (dayRow as DayState | null) ?? null
   const skip = (id: string) => !!state?.adjustments?.[id]?.skip
@@ -109,30 +125,41 @@ async function runForUser(user: string, subs: Sub[], now: ReturnType<typeof lond
     const end = minutes ? s + minutes : moved ? s + 30 : toMin(b.end_time) ?? s + 30
     items.push({ key: b.id, name: b.name, emoji: b.emoji || '✨', start: s, end, wake: /wake/i.test(b.name) })
   }
-  for (const a of appts || []) {
-    if (!a.reminder || !a.start_time || done.has(a.id)) continue
-    const s = toMin(a.start_time)!; items.push({ key: a.id, name: a.title, emoji: a.emoji || '📌', start: s - 60, end: s, wake: false })
+  // compromissos: aviso com a antecedência escolhida (até 1 dia) e, se pedido, na véspera
+  let sent = 0
+  for (const a of allAppts || []) {
+    if (a.reminder && a.start_time && !done.has(a.id)) {
+      const lead = Math.max(0, Math.min(1440, Number(a.lead_min ?? 60)))
+      const at = (a.day === now.day ? 0 : 1440) + toMin(a.start_time)! - lead
+      if (now.min >= at && now.min < at + 10 && (!quiet || lead <= 30) && await once(user, a.id, a.day, 'start')) {
+        sent += await sendTo(subs, `${a.emoji || '📌'} ${a.title} ${leadLabel(lead)}`, a.start_time ? `At ${a.start_time}. ${tone === 'sweet' ? 'You’ll do great 💕' : 'Get ready, cutie! ⏰'}` : 'Get ready ⏰')
+      }
+    }
+    if (a.eve && a.day === tomorrow) {
+      const eveAt = isQuiet(prefs, 19 * 60) ? 18 * 60 : 19 * 60
+      if (now.min >= eveAt && now.min < eveAt + 10 && await once(user, a.id, a.day, 'eve')) {
+        sent += await sendTo(subs, `Tomorrow: ${a.title} ${a.emoji || '📌'}`, `${a.start_time ? `At ${a.start_time}. ` : ''}${tone === 'sweet' ? 'Get your things ready and sleep well 🌙' : 'Pack your bag tonight and get some sleep 😤🌙'}`)
+      }
+    }
   }
   const covered = new Set(todayBlocks.map((p) => p.item.habit_id).filter(Boolean))
   for (const { item: h } of todayHabits) {
     if (!h.reminder || !h.time || covered.has(h.id) || done.has(h.id)) continue
     const s = toMin(h.time)!; items.push({ key: h.id, name: h.name, emoji: h.emoji || '🌱', start: s, end: s + 60, wake: false })
   }
-  let sent = 0
   for (const it of items) {
     const inStart = now.min >= it.start && now.min < it.start + 10
     const inNag = now.min >= it.end + 15 && now.min < it.end + 25
     if (inStart && (!quiet || it.wake) && await once(user, it.key, now.day, 'start')) {
-      const isAppt = (appts || []).some((a) => a.id === it.key)
-      const [t, b] = isAppt ? [`${it.emoji} ${it.name} in 1 hour`, 'Get ready, cutie! ⏰'] : pick(START)(it.name, it.emoji)
+      const [t, b] = pick(tone === 'sweet' ? START_SWEET : START)(it.name, it.emoji)
       sent += await sendTo(subs, t, b)
-    } else if (inNag && !quiet && !(appts || []).some((a) => a.id === it.key) && await once(user, it.key, now.day, 'nag')) {
-      const [t, b] = pick(NAG)(it.name, it.emoji); sent += await sendTo(subs, t, b)
+    } else if (inNag && prefs.followUp && !quiet && await once(user, it.key, now.day, 'nag')) {
+      const [t, b] = pick(tone === 'sweet' ? NAG_SWEET : NAG)(it.name, it.emoji); sent += await sendTo(subs, t, b)
     }
   }
-  // Revisão de domingo às 19:00
-  if (now.wd === 0 && now.min >= 19 * 60 && now.min < 19 * 60 + 10 && await once(user, 'sunday-review', now.day, 'start')) {
-    sent += await sendTo(subs, 'Sunday review 🌸', 'Let’s look at your week and plan the next one together 💖')
+  // Domingo às 19:00: a semana em resumo (o relatório fica em Progress)
+  if (prefs.weekly && now.wd === 0 && now.min >= 19 * 60 && now.min < 19 * 60 + 10 && await once(user, 'weekly-report', now.day, 'start')) {
+    sent += await sendTo(subs, 'Your week in Miri 🌸', 'Your weekly report is ready. Open Progress to see how it went 💖')
   }
   return sent
 }

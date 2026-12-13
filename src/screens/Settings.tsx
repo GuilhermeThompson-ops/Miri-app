@@ -10,6 +10,8 @@ import { toast } from '../components/Toast'
 import { disablePush, enablePush, sendTestPush } from '../lib/push'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
 import { aiEnabled, refreshAiLines, setAiEnabled } from '../lib/ai'
+import { getNotifyPrefs, setNotifyPrefs, type NotifyPrefs } from '../lib/notify'
+import { downloadMyData } from '../lib/backup'
 
 export function Settings({ email }: { email: string }) {
   const sync = useSyncExternalStore(syncStore.subscribe, syncStore.get)
@@ -18,6 +20,9 @@ export function Settings({ email }: { email: string }) {
   const [ai, setAi] = useState<boolean | null>(null)
   useEffect(() => { aiEnabled().then(setAi) }, [])
   const [theme, setThemeState] = useState<Theme>(getTheme())
+  const [np, setNp] = useState<NotifyPrefs | null>(null)
+  useEffect(() => { getNotifyPrefs().then(setNp) }, [])
+  const updNp = (patch: Partial<NotifyPrefs>) => { if (!np) return; const next = { ...np, ...patch }; setNp(next); setNotifyPrefs(next) }
   const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported')
 
   useEffect(() => {
@@ -73,6 +78,37 @@ export function Settings({ email }: { email: string }) {
         </div>
       </div>
 
+      {perm === 'granted' && np && (
+        <ul className="list notify-prefs">
+          <li>
+            <span className="li-emoji">🗣️</span>
+            <div><b>How I nudge you</b><small>{np.tone === 'sweet' ? 'Soft and kind' : 'Cheeky and bossy (with love)'}</small></div>
+            <div className="seg small" role="radiogroup" aria-label="Nudge style">
+              {(['sweet', 'bossy'] as const).map((t) => <button key={t} role="radio" aria-checked={np.tone === t} className={np.tone === t ? 'on' : ''} onClick={() => { haptic(); updNp({ tone: t }) }}>{t === 'sweet' ? 'Sweet' : 'Bossy'}</button>)}
+            </div>
+          </li>
+          <li>
+            <span className="li-emoji">🔁</span>
+            <div><b>Second nudge</b><small>If a task ends and it’s still open</small></div>
+            <input type="checkbox" role="switch" {...{ switch: '' }} aria-label="Second nudge" checked={np.followUp} onChange={(e) => updNp({ followUp: e.target.checked })} />
+          </li>
+          <li>
+            <span className="li-emoji">🌙</span>
+            <div><b>Quiet time</b><small>No nudges in between (your wake-up alarm still rings)</small></div>
+            <div className="quiet-times">
+              <input type="time" aria-label="Quiet from" value={np.quietFrom} onChange={(e) => e.target.value && updNp({ quietFrom: e.target.value })} />
+              <span>to</span>
+              <input type="time" aria-label="Quiet until" value={np.quietTo} onChange={(e) => e.target.value && updNp({ quietTo: e.target.value })} />
+            </div>
+          </li>
+          <li>
+            <span className="li-emoji">📊</span>
+            <div><b>Sunday recap</b><small>At 7 pm, a nudge to see your week</small></div>
+            <input type="checkbox" role="switch" {...{ switch: '' }} aria-label="Sunday recap" checked={np.weekly} onChange={(e) => updNp({ weekly: e.target.checked })} />
+          </li>
+        </ul>
+      )}
+
       <div className="card theme-card">
         <b>Look</b>
         <div className="seg small" role="radiogroup" aria-label="Look">
@@ -97,6 +133,8 @@ export function Settings({ email }: { email: string }) {
         <li><span className="li-emoji">👤</span><div><b>Account</b><small>{email}</small></div></li>
         <li className="press" onClick={() => { haptic(); syncNow().then(() => toast('All synced 💖')) }}>
           <span className="li-emoji">🔄</span><div><b>Sync now</b><small>{sync === 'synced' ? 'Everything is saved' : sync}</small></div><span className="chev">›</span></li>
+        <li className="press" onClick={async () => { haptic(); try { if (await downloadMyData() === 'saved') toast('Your data is saved 📁') } catch { toast('Couldn’t make the file. Try again?') } }}>
+          <span className="li-emoji">💾</span><div><b>Download my data</b><small>Everything you’ve logged, in one file</small></div><span className="chev">›</span></li>
         <li className="press" onClick={() => { haptic(); location.reload() }}><span className="li-emoji">✨</span><div><b>Check for updates</b><small>Reloads the app</small></div><span className="chev">›</span></li>
       </ul>
 

@@ -252,7 +252,7 @@ h1 { font-size: 34px; line-height: 1.05; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .days button { height: 44px; border-radius: 14px; background: var(--card); border: 1.5px solid var(--line); font-weight: 800; color: var(--muted); }
-.days button.on { background: var(--pink-strong); border-color: var(--pink-text); color: #fff; transform: scale(1.04); }
+.days button.on { background: var(--pink-fill); border-color: var(--pink-text); color: var(--on-pink); transform: scale(1.04); }
 .emoji-row { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .emoji-row::-webkit-scrollbar { display: none; }
 .emoji-row button { flex: none; width: 44px; height: 44px; border-radius: 14px; font-size: 22px; background: var(--card); border: 1.5px solid var(--line); transition: transform .2s var(--spring); }
@@ -659,3 +659,29 @@ h1 { font-size: 34px; line-height: 1.05; }
 :root[data-theme="dark"] .sheet-grab span { background: var(--line); }
 @media (prefers-reduced-transparency: reduce) { .tabbar, .sheet { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--card); } }
 .theme-card { display: flex; flex-direction: column; gap: 10px; }
+
+/* ===== E6: lembretes e dados ===== */
+.notify-prefs li { flex-wrap: wrap; }
+.notify-prefs li > div:not(.seg):not(.quiet-times) { flex: 1; min-width: 0; }
+.notify-prefs .seg { margin-left: auto; }
+.notify-prefs li > .quiet-times { display: flex; align-items: center; gap: 8px; flex: 0 0 100%; padding-left: 52px; }
+.notify-prefs li > .seg { flex: none; }
+.quiet-times input { flex: 1; min-width: 0; }
+.quiet-times span { color: var(--muted); font-size: 14px; }
+.quiet-times input { min-height: 40px; padding: 6px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
+.sheet.kb { bottom: var(--kb); max-height: calc(100dvh - var(--kb) - 12px); padding-bottom: 0; }
+@media (min-width: 700px) { .sheet.kb { bottom: auto; } }
+
+/* M3: iPad deitado, linha do tempo e hábitos lado a lado */
+@media (min-width: 1000px) {
+  .today-cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0 32px; align-items: start; }
+  .today-cols .col-habits .habits { grid-template-columns: repeat(2, 1fr); }
+  .today-cols .col-habits .habit.count { grid-column: span 2; }
+}
+/* iPad: a barra de vidro fica centralizada (a regra do vidro vinha depois e desalinhava) */
+@media (min-width: 740px) { .tabbar { left: 50%; right: auto; width: 460px; transform: translateX(-50%); } }
+@media (min-width: 1000px) {
+  .today-cols .col-habits .habits { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .today-cols .col-habits .habit.count { grid-column: 1 / -1; }
+}
+.notify-prefs li > .seg button { padding: 0 14px; min-height: 40px; }

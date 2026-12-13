@@ -243,6 +243,8 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
       <StudyCard day={day} isToday={isToday} onStudied={() => { setPulse((p) => p + 1); setProudUntil(Date.now() + 2600) }} />
 
       {!rest && <>
+      <div className="today-cols">
+      <section className="col-timeline">
       <h3 className="section-title">Timeline</h3>
       {data && data.timeline.length === 0 && <p className="empty">Nothing scheduled. A free day! 🌸</p>}
       <ol className="timeline">
@@ -254,8 +256,9 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
             onToggle={() => { cheer(it.done); toggleItem(it, day) }} />
         })}
       </ol>
+      </section>
 
-      {data && data.habitItems.length > 0 && <>
+      {data && data.habitItems.length > 0 && <section className="col-habits">
         <h3 className="section-title">Habits</h3>
         <div className="habits">
           {data.habitItems.map((it) => (
@@ -265,7 +268,8 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
               onEdit={() => openHabitActions(it)} />
           ))}
         </div>
-      </>}
+      </section>}
+      </div>
       <p className="hint">Tap to check off · hold for more</p>
       </>}
 

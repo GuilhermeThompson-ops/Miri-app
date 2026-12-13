@@ -150,10 +150,12 @@ export function BlockEditor({ block, open, onClose, habits, defaultDay }: { bloc
   )
 }
 
+const LEADS: [number, string][] = [[15, '15 min'], [30, '30 min'], [60, '1 hour'], [120, '2 hours'], [1440, '1 day']]
+
 export function AppointmentEditor({ appt, open, onClose, defaultDay }: { appt?: Appointment | null; open: boolean; onClose: () => void; defaultDay?: string }) {
   const [a, setA] = useState<Partial<Appointment>>({})
   useEffect(() => {
-    if (open) setA(appt ?? { title: '', emoji: '💅', day: defaultDay || dayKey(), start_time: '10:00', reminder: true })
+    if (open) setA(appt ?? { title: '', emoji: '💅', day: defaultDay || dayKey(), start_time: '10:00', reminder: true, lead_min: 60, eve: false })
   }, [open, appt, defaultDay])
   const ok = (a.title || '').trim() && a.day
   return (
@@ -173,6 +175,12 @@ export function AppointmentEditor({ appt, open, onClose, defaultDay }: { appt?: 
       </div>
       <label className="field"><span>Notes</span><textarea rows={2} value={a.notes || ''} onChange={(e) => setA({ ...a, notes: e.target.value })} /></label>
       <Toggle label="Remind me" value={a.reminder ?? true} onChange={(reminder) => setA({ ...a, reminder })} />
+      {(a.reminder ?? true) && a.start_time && (
+        <div className="field"><span>How early</span>
+          <div className="chips">{LEADS.map(([m, l]) => <button key={m} type="button" className={(a.lead_min ?? 60) === m ? 'on' : ''} onClick={() => { haptic(); setA({ ...a, lead_min: m }) }}>{l}</button>)}</div>
+        </div>
+      )}
+      <Toggle label="Also remind me the night before 🌙" value={a.eve ?? false} onChange={(eve) => setA({ ...a, eve })} />
       <Toggle label="Private (Miri’s AI never sees the name)" value={a.private ?? false} onChange={(p) => setA({ ...a, private: p })} />
     </Sheet>
   )

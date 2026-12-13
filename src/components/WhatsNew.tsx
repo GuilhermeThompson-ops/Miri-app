@@ -4,9 +4,11 @@ import { haptic } from '../lib/haptics'
 
 // Novidades da versão: aparece uma vez, some com "Got it". Texto curto, para ela, sem jargão.
 export const WHATS_NEW = {
-  id: '0.10',
+  id: '0.11',
   title: 'New: plan your day your way 🎀',
   items: [
+    'Reminders your way: sweet or bossy, your own quiet time, and a Sunday recap. Find it in Settings 🔔',
+    'Exams and appointments can remind you 15 minutes to 1 day before, and the night before too 📌',
     'A gentle dark look for the evenings 🌙 It follows your iPhone, or pick Light or Dark in Settings.',
     'Study Hub: Functional Skills and General English, with your own categories. Tap ▶ to focus on one.',
     'Reading is simple now: just the book’s name, a daily check, and a shelf of finished books 📚',
