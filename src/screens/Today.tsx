@@ -5,7 +5,7 @@ import { Ring } from '../components/Ring'
 import { Heart, Flower } from '../components/Deco'
 import { AppointmentEditor, BlockEditor, HabitEditor } from '../components/Editors'
 import { Sheet } from '../components/Sheet'
-import { addDays, dayKey, greeting, nowMinutes, prettyDay, toMinutes, weekStart, weekdayOf, WEEKDAYS_LETTER } from '../lib/dates'
+import { addDays, dayKey, greeting, nowMinutes, prettyDay, shortDay, toMinutes, weekStart, weekdayOf, WEEKDAYS_LETTER } from '../lib/dates'
 import { currentItem, dollLine, loadDay, moodFor, overdueItems, setHabitValue, toggleHabit, toggleItem, type HabitItem, type Mood, type TimelineItem } from '../lib/logic'
 import { db, type Appointment, type Block, type Habit } from '../lib/db'
 import { haptic } from '../lib/haptics'
@@ -16,6 +16,7 @@ import { StudyCard } from '../components/StudyCard'
 import { checkUnlocks } from '../lib/goals'
 import { refreshAiLines, takeAiIntro, type AiCache } from '../lib/ai'
 import { WhatsNew } from '../components/WhatsNew'
+import { ItemActions, LevelPicker, NextUp, Priorities, Reorganize, RemindersNudge, RestCard, pickNext } from '../components/DayControls'
 
 function useNow() {
   const [n, setN] = useState(() => Date.now())
@@ -45,13 +46,13 @@ function useLongPress(onLong: () => void, onTap: () => void) {
 function Row({ item, onToggle, onEdit, isNow }: { item: TimelineItem; onToggle: () => void; onEdit: () => void; isNow: boolean }) {
   const lp = useLongPress(onEdit, onToggle)
   return (
-    <li className={`tl-row ${item.done ? 'done' : ''} ${isNow ? 'now' : ''} ${item.type}`}>
+    <li className={`tl-row ${item.done ? 'done' : ''} ${item.skipped ? 'skipped' : ''} ${isNow ? 'now' : ''} ${item.type}`}>
       <div className="tl-time">{item.start || ''}</div>
       <div className="tl-card press" {...lp} role="button" aria-pressed={item.done} aria-label={`${item.name}${item.done ? ', done' : ''}`}>
         <span className="tl-emoji">{item.emoji}</span>
         <div className="tl-text">
           <b>{item.name}</b>
-          <small>{item.start}{item.end ? ` – ${item.end}` : ''}{item.type === 'appointment' ? ' · appointment' : ''}{isNow && !item.done ? ' · now' : ''}</small>
+          <small>{item.start}{item.end ? ` – ${item.end}` : ''}{item.type === 'appointment' ? ' · appointment' : ''}{item.minutes ? ` · ${item.minutes} min today` : ''}{item.skipped ? ' · skipped today' : ''}{item.from ? ` · from ${shortDay(item.from).split(' ')[0]}` : ''}{isNow && !item.done && !item.skipped ? ' · now' : ''}</small>
         </div>
         <span className={`check ${item.done ? 'on' : ''}`} aria-hidden>
           <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
@@ -91,7 +92,7 @@ function HabitChip({ it, onToggle, onSet, onEdit }: { it: HabitItem; onToggle: (
     )
   }
   return (
-    <div className={`habit press ${it.done ? 'done' : ''}`} {...lp} role="button" aria-pressed={it.done}>
+    <div className={`habit press ${it.done ? 'done' : ''} ${it.skipped ? 'skipped' : ''}`} {...lp} role="button" aria-pressed={it.done}>
       <span className="habit-emoji">{h.emoji}</span>
       <b>{h.name}</b>
       <span className={`check small ${it.done ? 'on' : ''}`} aria-hidden><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
@@ -111,6 +112,8 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
   const [lineSeed, setLineSeed] = useState(0)
   const [edit, setEdit] = useState<{ kind: 'block' | 'appt' | 'habit' | null; row?: Block | Appointment | Habit | null }>({ kind: null })
   const [addOpen, setAddOpen] = useState(false)
+  const [action, setAction] = useState<{ id: string; name: string; emoji: string; start?: string | null; skipped?: boolean; from?: string; editable: boolean; edit: () => void } | null>(null)
+  const [reorgOpen, setReorgOpen] = useState(false)
   useEffect(() => { if (addSignal) setAddOpen(true) }, [addSignal])
   const isToday = day === today
   const nowMin = nowMinutes(new Date(now))
@@ -127,11 +130,12 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
   const left = data ? data.total - data.done : null
   const line = useMemo(() => {
     if (left == null) return ''
+    if (data?.state?.rest) return 'Rest day! Recharge, cutie. Tomorrow we shine 🌙'
     const pool = isToday && ai && ai.day === today ? ai.lines[mood] : undefined
     if (mood !== 'nagging' && pool?.length && Math.random() < 0.8) return pool[Math.floor(Math.random() * pool.length)]
     return dollLine(mood, { overdue: overdue?.name, current: cur?.name, left })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mood, overdue?.name, lineSeed, ai?.at, isToday, left])
+  }, [mood, overdue?.name, lineSeed, ai?.at, isToday, left, data?.state?.rest])
   useEffect(() => {
     if (!isToday || !data) return
     const t = setTimeout(() => { refreshAiLines() }, 3000)
@@ -164,6 +168,15 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
     if (item.type === 'block') setEdit({ kind: 'block', row: await db.routine_blocks.get(item.id) })
     else setEdit({ kind: 'appt', row: await db.appointments.get(item.id) })
   }
+  // segurar um item abre "o que fazer com ele hoje"; editar a rotina fica dentro desse menu
+  const openActions = (item: TimelineItem) => {
+    if (item.type === 'appointment') { openEdit(item); return }
+    setAction({ id: item.id, name: item.name, emoji: item.emoji, start: item.start, skipped: item.skipped, from: item.from, editable: true, edit: () => openEdit(item) })
+  }
+  const openHabitActions = (it: HabitItem) => setAction({ id: it.habit.id, name: it.habit.name, emoji: it.habit.emoji || '🌱', skipped: it.skipped, from: it.from, editable: true, edit: () => setEdit({ kind: 'habit', row: it.habit }) })
+  const rest = !!data?.state?.rest
+  const level = data?.state?.level || 'full'
+  const next = data && isToday && !rest ? pickNext(data.timeline, nowMin) : null
 
   return (
     <div className="today">
@@ -201,9 +214,18 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
       </section>
 
       {isToday && <WhatsNew />}
+      {isToday && <RemindersNudge />}
+
+      {data && <LevelPicker day={day} level={level} rest={rest} />}
+      {rest ? <RestCard /> : data && <>
+        {isToday && <NextUp next={next} onDone={(t) => { cheer(false); toggleItem(t, day) }} onMore={openActions} />}
+        <Priorities ids={data.priorities} timeline={data.timeline} habits={data.habitItems} onPick={() => setReorgOpen(true)} />
+        <button className="btn soft wide reorg-btn" onClick={() => { haptic(); setReorgOpen(true) }}>🔀 Reorganize my day</button>
+      </>}
 
       <StudyCard day={day} isToday={isToday} onStudied={() => { setPulse((p) => p + 1); setProudUntil(Date.now() + 2600) }} />
 
+      {!rest && <>
       <h3 className="section-title">Timeline</h3>
       {data && data.timeline.length === 0 && <p className="empty">Nothing scheduled. A free day! 🌸</p>}
       <ol className="timeline">
@@ -211,7 +233,7 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
           const s = toMinutes(it.start)
           const e = toMinutes(it.end) ?? (s != null ? s + 30 : null)
           const isNow = isToday && s != null && e != null && nowMin >= s && nowMin < e
-          return <Row key={it.key} item={it} isNow={isNow} onEdit={() => openEdit(it)}
+          return <Row key={it.key} item={it} isNow={isNow} onEdit={() => openActions(it)}
             onToggle={() => { cheer(it.done); toggleItem(it, day) }} />
         })}
       </ol>
@@ -223,11 +245,17 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
             <HabitChip key={it.habit.id} it={it}
               onToggle={() => { cheer(it.done); toggleHabit(it.habit, day, it.value) }}
               onSet={(v) => { const willDone = v >= (it.habit.target || 1); if (willDone && !it.done) cheer(false); setHabitValue(it.habit, day, v) }}
-              onEdit={() => setEdit({ kind: 'habit', row: it.habit })} />
+              onEdit={() => openHabitActions(it)} />
           ))}
         </div>
       </>}
-      <p className="hint">Tap to check off · hold to edit</p>
+      <p className="hint">Tap to check off · hold for more</p>
+      </>}
+
+      <ItemActions target={action} day={day} priorities={data?.priorities || []} onClose={() => setAction(null)} onEdit={() => action?.edit()} />
+      <Reorganize open={reorgOpen} onClose={() => setReorgOpen(false)} timeline={data?.timeline || []} habits={data?.habitItems || []}
+        onPick={(t) => { setReorgOpen(false); const tl = data?.timeline.find((x) => x.id === t.id); if (tl) openActions(tl); else { const h = data?.habitItems.find((x) => x.habit.id === t.id); if (h) openHabitActions(h) } }}
+        onLevel={() => document.querySelector('.level-picker')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} />
 
 
       <Sheet open={addOpen} onClose={() => setAddOpen(false)} title="Add something">

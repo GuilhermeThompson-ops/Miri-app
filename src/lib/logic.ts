@@ -1,5 +1,5 @@
 import { db, save, uid, type Appointment, type Block, type Checkin, type DayRow, type Habit } from './db'
-import { plannedFor, scheduleOn, type DayState } from './calc'
+import { broughtIn, plannedFor, scheduleOn, type Adjustment, type DayState } from './calc'
 import { supabase } from './supabase'
 import { addDays, nowMinutes, toMinutes, weekdayOf } from './dates'
 
@@ -8,8 +8,14 @@ export type Mood = 'happy' | 'proud' | 'nagging' | 'sad' | 'sleepy' | 'celebrati
 export interface TimelineItem {
   key: string; type: 'block' | 'appointment'; id: string; name: string; emoji: string
   start: string | null; end: string | null; category?: string | null; habitId?: string | null; done: boolean; private?: boolean
+  /** pulada hoje (conta como não feita) */
+  skipped?: boolean
+  /** veio de outro dia (data de origem) */
+  from?: string
+  /** versão curta do dia (nível ou encurtada), em minutos */
+  minutes?: number | null
 }
-export interface HabitItem { habit: Habit; value: number; done: boolean }
+export interface HabitItem { habit: Habit; value: number; done: boolean; skipped?: boolean; from?: string }
 
 export const checkinId = (itemId: string, day: string) => `${itemId}@${day}`
 const alive = <T extends { deleted_at?: string | null }>(r: T) => !r.deleted_at
@@ -25,26 +31,56 @@ export async function getDayState(day: string): Promise<DayRow | undefined> {
   return rows.find(alive)
 }
 
-export async function setDayState(day: string, patch: Partial<Pick<DayRow, 'level' | 'rest' | 'adjustments'>>) {
+export async function setDayState(day: string, patch: Partial<Pick<DayRow, 'level' | 'rest' | 'adjustments' | 'priorities'>>) {
   const prev = await getDayState(day)
   const id = prev?.id ?? await dayRowId(day)
-  return save('days', { level: 'full', rest: false, adjustments: {}, ...(prev || {}), ...patch, id, day, deleted_at: null } as DayRow)
+  return save('days', { level: 'full', rest: false, adjustments: {}, priorities: [], ...(prev || {}), ...patch, id, day, deleted_at: null } as DayRow)
+}
+
+/** Ajusta um item só neste dia (pular, mover, encurtar, levar para outro dia). null limpa. */
+export async function adjustItem(day: string, itemId: string, adj: Adjustment | null) {
+  const prev = await getDayState(day)
+  const adjustments = { ...(prev?.adjustments || {}) }
+  if (adj) adjustments[itemId] = { ...(adjustments[itemId] || {}), ...adj }
+  else delete adjustments[itemId]
+  // levar para outro dia: tira das prioridades de hoje
+  const priorities = adj?.to_day ? (prev?.priorities || []).filter((x) => x !== itemId) : prev?.priorities
+  return setDayState(day, { adjustments, priorities })
+}
+
+export async function togglePriority(day: string, itemId: string): Promise<'added' | 'removed' | 'full'> {
+  const prev = await getDayState(day)
+  const cur = prev?.priorities || []
+  if (cur.includes(itemId)) { await setDayState(day, { priorities: cur.filter((x) => x !== itemId) }); return 'removed' }
+  if (cur.length >= 3) return 'full'
+  await setDayState(day, { priorities: [...cur, itemId] })
+  return 'added'
 }
 
 export async function loadDay(day: string) {
-  const [blocks, appts, checkins, habits, dayRow] = await Promise.all([
+  const [blocks, appts, checkins, habits, dayRows] = await Promise.all([
     db.routine_blocks.toArray(), db.appointments.where('day').equals(day).toArray(),
-    db.checkins.where('day').equals(day).toArray(), db.habits.toArray(), getDayState(day),
+    db.checkins.where('day').equals(day).toArray(), db.habits.toArray(),
+    db.days.where('day').between(addDays(day, -14), day, true, true).toArray(),
   ])
+  const dayRow = dayRows.find((r) => alive(r) && r.day === day)
   const state: DayState | null = dayRow ? { level: dayRow.level, rest: dayRow.rest, adjustments: dayRow.adjustments } : null
+  // o que foi levado de um dia anterior para hoje
+  const others: Record<string, DayState> = {}
+  for (const r of dayRows) if (alive(r) && r.day !== day) others[r.day] = { adjustments: r.adjustments }
+  const fromDay = (id: string) => Object.entries(others).find(([, st]) => st.adjustments?.[id]?.to_day === day)?.[0]
+  const extraBlocks = state?.rest ? [] : broughtIn(blocks.filter(alive), day, others)
+  const extraHabits = state?.rest ? [] : broughtIn(habits.filter(alive), day, others)
   const ck = new Map<string, Checkin>()
   for (const c of checkins) if (alive(c)) ck.set(c.item_id, c)
-  const blockPlan = plannedFor(blocks, day, state)
+  const blockPlan = [...plannedFor(blocks, day, state), ...extraBlocks.map((b) => ({ id: b.id, item: b, target: null, minutes: null, moved: null }))]
+    .filter((p, i, a) => a.findIndex((x) => x.id === p.id) === i)
   const todaysBlocks = blockPlan.map((p) => p.item)
   const timeline: TimelineItem[] = [
-    ...blockPlan.map(({ item: b, moved }) => ({
+    ...blockPlan.map(({ item: b, moved, minutes }) => ({
       key: 'b' + b.id, type: 'block' as const, id: b.id, name: b.name, emoji: b.emoji || '✨',
-      start: moved || b.start_time, end: moved ? null : b.end_time ?? null, category: b.category, habitId: b.habit_id, private: !!b.private, done: (ck.get(b.id)?.value ?? 0) > 0 || (!!b.habit_id && (ck.get(b.habit_id)?.value ?? 0) > 0),
+      start: moved || b.start_time, end: moved ? null : b.end_time ?? null, category: b.category, habitId: b.habit_id, private: !!b.private,
+      skipped: !!state?.adjustments?.[b.id]?.skip, from: fromDay(b.id), minutes, done: (ck.get(b.id)?.value ?? 0) > 0 || (!!b.habit_id && (ck.get(b.habit_id)?.value ?? 0) > 0),
     })),
     ...appts.filter(alive).map((a) => ({
       key: 'a' + a.id, type: 'appointment' as const, id: a.id, name: a.title, emoji: a.emoji || '📌',
@@ -52,16 +88,18 @@ export async function loadDay(day: string) {
     })),
   ].sort((x, y) => (toMinutes(x.start) ?? 9999) - (toMinutes(y.start) ?? 9999))
   const covered = new Set(todaysBlocks.map((b) => b.habit_id).filter(Boolean))
-  const habitItems: HabitItem[] = plannedFor(habits, day, state).filter((p) => !covered.has(p.id))
+  const habitPlan = [...plannedFor(habits, day, state), ...extraHabits.map((h) => ({ id: h.id, item: h, target: h.target ?? null, minutes: null, moved: null }))]
+    .filter((p, i, a) => a.findIndex((x) => x.id === p.id) === i)
+  const habitItems: HabitItem[] = habitPlan.filter((p) => !covered.has(p.id))
     .sort((a, b) => a.item.sort - b.item.sort)
     .map(({ item: h, target }) => {
       const value = ck.get(h.id)?.value ?? 0
       const goal = target || h.target || 1
-      return { habit: { ...h, target: h.kind === 'count' ? goal : h.target }, value, done: h.kind === 'count' ? value >= goal : value > 0 }
+      return { habit: { ...h, target: h.kind === 'count' ? goal : h.target }, value, done: h.kind === 'count' ? value >= goal : value > 0, skipped: !!state?.adjustments?.[h.id]?.skip, from: fromDay(h.id) }
     })
   const total = timeline.length + habitItems.length
   const done = timeline.filter((t) => t.done).length + habitItems.filter((h) => h.done).length
-  return { timeline, habitItems, total, done, state, allHabits: habits.filter(alive), blocks: blocks.filter(alive) }
+  return { timeline, habitItems, total, done, state, priorities: dayRow?.priorities || [], allHabits: habits.filter(alive), blocks: blocks.filter(alive) }
 }
 
 async function setCheck(itemType: Checkin['item_type'], itemId: string, day: string, value: number) {

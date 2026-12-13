@@ -26,7 +26,7 @@ export interface RewardType extends Base { name: string; emoji?: string | null; 
 export interface Reward extends Base { type_id?: string | null; name: string; emoji?: string | null; habit_id?: string | null; goal: number; period: 'week' | 'month'; active: boolean }
 export interface RewardUnlock extends Base { reward_id: string; period_key: string; state: 'unlocked' | 'redeemed'; unlocked_at?: string | null; redeemed_at?: string | null }
 /** Estado do dia: nível, descanso e ajustes. id = '<user_id>:<YYYY-MM-DD>' */
-export interface DayRow extends Base { day: string; level: Level; rest: boolean; adjustments: Record<string, Adjustment> }
+export interface DayRow extends Base { day: string; level: Level; rest: boolean; adjustments: Record<string, Adjustment>; priorities?: string[] }
 export interface Outbox { seq?: number; table: SyncTable; id: string }
 export interface Meta { key: string; value: unknown }
 

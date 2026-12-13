@@ -4,12 +4,13 @@ import { haptic } from '../lib/haptics'
 
 // Novidades da versão: aparece uma vez, some com "Got it". Texto curto, para ela, sem jargão.
 export const WHATS_NEW = {
-  id: '0.5',
-  title: 'Little upgrades 🎀',
+  id: '0.6',
+  title: 'New: plan your day your way 🎀',
   items: [
-    'Pause a task and your past days stay exactly as they were.',
-    'Changing a task’s days no longer rewrites your history.',
-    'Text is easier to read, and the app opens faster.',
+    'Choose Full, Light or Minimum each day. Minimum done still counts as a good day.',
+    'Hold any task to skip it, do it later, make it shorter or move it to tomorrow.',
+    'Pick your top 3, and see what’s next right at the top.',
+    'Rest days don’t break your streak. Pausing a task keeps your history safe.',
     'Miri can now write fresh cheers for you each day. Turn it off in Settings anytime.',
   ],
 }
