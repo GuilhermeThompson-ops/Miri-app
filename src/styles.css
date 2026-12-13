@@ -539,3 +539,26 @@ h1 { font-size: 34px; line-height: 1.05; }
 @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
 /* todo botão com o tique háptico precisa conter o switch invisível */
 .btn, .chips button, .action-list > button, .rest-toggle, .level-seg button { position: relative; }
+
+/* E3: relatório e conquistas */
+.period-seg { margin-bottom: 12px; }
+.report-hero { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.report-hero > b { font-family: 'Fredoka', sans-serif; font-size: 48px; color: var(--pink-text); line-height: 1; }
+.report-hero span { display: block; font-weight: 800; font-size: 17px; }
+.report-hero small { display: block; color: var(--muted); font-weight: 700; }
+.report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.report-grid > div { background: var(--bg); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+.report-grid b { font-family: 'Fredoka', sans-serif; font-size: 24px; color: var(--ink); }
+.report-grid span { font-weight: 800; font-size: 13.5px; color: var(--ink-2); }
+.delta { font-size: 12px; font-weight: 800; }
+.delta.up { color: var(--pink-text); }
+.delta.down { color: #7A5A8E; }
+.delta.same { color: var(--muted); }
+.badges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.badge { background: #fff; border-radius: 18px; padding: 14px 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4px; opacity: .75; }
+.badge.got { opacity: 1; background: linear-gradient(160deg, #FFF, #FFF1E6); }
+.badge > span { font-size: 30px; }
+.badge b { font-size: 15px; }
+.badge small { color: var(--muted); font-weight: 700; font-size: 12.5px; }
+.badge .bar { display: block; height: 6px; border-radius: 99px; background: var(--bg2); overflow: hidden; margin-top: 4px; }
+.badge .bar em { display: block; height: 100%; background: var(--pink-fill); }

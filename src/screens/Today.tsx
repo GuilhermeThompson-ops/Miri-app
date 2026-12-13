@@ -14,6 +14,7 @@ import { SyncDot } from '../components/SyncDot'
 import { toast } from '../components/Toast'
 import { StudyCard } from '../components/StudyCard'
 import { checkUnlocks } from '../lib/goals'
+import { newBadges } from '../lib/reports'
 import { refreshAiLines, takeAiIntro, type AiCache } from '../lib/ai'
 import { WhatsNew } from '../components/WhatsNew'
 import { Procrastinating } from '../components/Procrastinating'
@@ -152,7 +153,9 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
   const prevDone = useRef<number | null>(null)
   useEffect(() => {
     if (!data) return
-    if (prevDone.current != null && data.done === data.total && data.total > 0 && prevDone.current < data.done) { haptic(2); toast('A new flower bloomed in your garden 🌸') }
+    const wentUp = prevDone.current != null && prevDone.current < data.done
+    if (wentUp && data.done === data.total && data.total > 0) { haptic(2); toast('A new flower bloomed in your garden 🌸') }
+    if (wentUp || prevDone.current == null) newBadges().then((b) => { if (b.length && wentUp) { haptic(2); setPulse((p) => p + 1); setCelebrateUntil(Date.now() + 5000); toast(`Badge unlocked: ${b[0].emoji} ${b[0].title}! 🎉`) } })
     prevDone.current = data.done
     checkUnlocks().then((fresh) => {
       if (fresh.length) { haptic(2); setPulse((p) => p + 1); setProudUntil(0); setCelebrateUntil(Date.now() + 5000); toast(`Reward unlocked: ${fresh[0].r.emoji} ${fresh[0].r.name}! 🎉`) }
