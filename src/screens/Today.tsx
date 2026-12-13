@@ -16,6 +16,8 @@ import { StudyCard } from '../components/StudyCard'
 import { checkUnlocks } from '../lib/goals'
 import { refreshAiLines, takeAiIntro, type AiCache } from '../lib/ai'
 import { WhatsNew } from '../components/WhatsNew'
+import { Procrastinating } from '../components/Procrastinating'
+import { requestFocus, type FocusRequest } from '../lib/focus'
 import { ItemActions, LevelPicker, NextUp, Priorities, Reorganize, RemindersNudge, RestCard, pickNext } from '../components/DayControls'
 
 function useNow() {
@@ -114,6 +116,7 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
   const [addOpen, setAddOpen] = useState(false)
   const [action, setAction] = useState<{ id: string; name: string; emoji: string; start?: string | null; skipped?: boolean; from?: string; editable: boolean; edit: () => void } | null>(null)
   const [reorgOpen, setReorgOpen] = useState(false)
+  const [procOpen, setProcOpen] = useState(false)
   useEffect(() => { if (addSignal) setAddOpen(true) }, [addSignal])
   const isToday = day === today
   const nowMin = nowMinutes(new Date(now))
@@ -177,6 +180,10 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
   const rest = !!data?.state?.rest
   const level = data?.state?.level || 'full'
   const next = data && isToday && !rest ? pickNext(data.timeline, nowMin) : null
+  const focusFor = (t: TimelineItem): FocusRequest => ({
+    label: t.name, emoji: t.emoji, itemId: t.id, itemType: t.type, habitId: t.habitId, category: t.category,
+    minutes: t.minutes ?? (t.category === 'study' ? 25 : 15),
+  })
 
   return (
     <div className="today">
@@ -218,7 +225,11 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
 
       {data && <LevelPicker day={day} level={level} rest={rest} />}
       {rest ? <RestCard /> : data && <>
-        {isToday && <NextUp next={next} onDone={(t) => { cheer(false); toggleItem(t, day) }} onMore={openActions} />}
+        {isToday && <div className="shortcuts">
+          <button className="btn soft" onClick={() => { haptic(); requestFocus(next ? focusFor(next.item) : {}) }}>⏱️ Focus</button>
+          <button className="btn soft" onClick={() => { haptic(); setProcOpen(true) }}>🫠 I’m procrastinating</button>
+        </div>}
+        {isToday && <NextUp next={next} onDone={(t) => { cheer(false); toggleItem(t, day) }} onMore={openActions} onStart={(t) => requestFocus(focusFor(t))} />}
         <Priorities ids={data.priorities} timeline={data.timeline} habits={data.habitItems} onPick={() => setReorgOpen(true)} />
         <button className="btn soft wide reorg-btn" onClick={() => { haptic(); setReorgOpen(true) }}>🔀 Reorganize my day</button>
       </>}
@@ -252,6 +263,7 @@ export function Today({ name, addSignal }: { name: string; addSignal: number }) 
       <p className="hint">Tap to check off · hold for more</p>
       </>}
 
+      <Procrastinating open={procOpen} onClose={() => setProcOpen(false)} day={day} next={next ? focusFor(next.item) : null} openReorganize={() => setReorgOpen(true)} />
       <ItemActions target={action} day={day} priorities={data?.priorities || []} onClose={() => setAction(null)} onEdit={() => action?.edit()} />
       <Reorganize open={reorgOpen} onClose={() => setReorgOpen(false)} timeline={data?.timeline || []} habits={data?.habitItems || []}
         onPick={(t) => { setReorgOpen(false); const tl = data?.timeline.find((x) => x.id === t.id); if (tl) openActions(tl); else { const h = data?.habitItems.find((x) => x.habit.id === t.id); if (h) openHabitActions(h) } }}

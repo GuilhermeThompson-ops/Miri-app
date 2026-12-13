@@ -55,7 +55,7 @@ export function pickNext(timeline: TimelineItem[], nowMin: number) {
   return null
 }
 
-export function NextUp({ next, onDone, onMore }: { next: ReturnType<typeof pickNext>; onDone: (t: TimelineItem) => void; onMore: (t: TimelineItem) => void }) {
+export function NextUp({ next, onDone, onMore, onStart }: { next: ReturnType<typeof pickNext>; onDone: (t: TimelineItem) => void; onMore: (t: TimelineItem) => void; onStart: (t: TimelineItem) => void }) {
   if (!next) return null
   const { item, when } = next
   const label = when === 'now' ? 'Right now' : when === 'late' ? 'Still waiting' : `Next · ${item.start ?? 'anytime'}`
@@ -64,9 +64,10 @@ export function NextUp({ next, onDone, onMore }: { next: ReturnType<typeof pickN
       <p className="next-label">{label}</p>
       <div className="next-main"><span className="next-emoji" aria-hidden>{item.emoji}</span><b>{item.name}</b></div>
       <div className="next-actions">
-        <button className="btn ghost" onClick={() => { haptic(); onMore(item) }}>Not now</button>
-        <button className="btn primary" onClick={() => onDone(item)}>Done ✓<Tick /></button>
+        <button className="btn primary" onClick={() => { haptic(); onStart(item) }}>▶ Start<Tick /></button>
+        <button className="btn soft" onClick={() => onDone(item)}>Done ✓<Tick /></button>
       </div>
+      <button className="link small next-later" onClick={() => { haptic(); onMore(item) }}>Not now</button>
     </section>
   )
 }

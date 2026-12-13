@@ -10,6 +10,7 @@ const Plan = lazy(() => import('./screens/Plan').then((m) => ({ default: m.Plan 
 const History = lazy(() => import('./screens/History').then((m) => ({ default: m.History })))
 const Settings = lazy(() => import('./screens/Settings').then((m) => ({ default: m.Settings })))
 import { Toasts } from './components/Toast'
+import { FocusLayer } from './components/Focus'
 import { startSyncLoop, syncNow, scheduleSync } from './lib/sync'
 import { onLocalChange } from './lib/db'
 import { haptic } from './lib/haptics'
@@ -91,6 +92,7 @@ export default function App() {
           </Fragment>
         ))}
       </nav>
+      {ready && <FocusLayer />}
       <Toasts />
     </div>
   )

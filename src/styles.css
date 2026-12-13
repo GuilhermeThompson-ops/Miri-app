@@ -512,3 +512,30 @@ h1 { font-size: 34px; line-height: 1.05; }
 .levels-field { display: flex; flex-direction: column; gap: 4px; }
 .level-row .field.inline { margin: 4px 0 8px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* E2: Focus e procrastinação */
+.shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.shortcuts .btn { min-height: 48px; font-size: 15px; padding: 0 10px; }
+.next-later { display: block; margin: 6px auto 0; }
+.focus-pick { display: flex; flex-direction: column; gap: 14px; }
+.focus-what { margin: 0; font-size: 18px; font-weight: 800; }
+.chip-input { width: 96px; min-height: 44px; border-radius: 99px; border: 1.5px solid var(--line); padding: 0 14px; font: inherit; font-weight: 800; color: var(--ink); background: #fff; }
+.focus-screen { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  padding: calc(var(--safe-t) + 24px) 24px calc(var(--safe-b) + 24px);
+  background: radial-gradient(600px 400px at 50% 20%, #F3EAFB 0%, transparent 70%), linear-gradient(180deg, #FFF6FA, #FBEFF8); animation: fadeIn .3s var(--ease); }
+.focus-label { margin: 0; font-size: 20px; font-weight: 800; text-align: center; }
+.focus-clock { font-family: 'Fredoka', sans-serif; font-size: 52px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.focus-screen .ring-in { display: flex; flex-direction: column; align-items: center; }
+.focus-screen .ring-in small { color: var(--muted); font-weight: 800; }
+.focus-tip { margin: 0; color: var(--ink-2); font-weight: 600; text-align: center; max-width: 300px; }
+.focus-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 360px; }
+.focus-actions .btn { position: relative; }
+.focus-actions .btn.ghost { border: 1.5px solid var(--line); }
+.procr { display: flex; flex-direction: column; gap: 14px; }
+.procr-truth { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink-2); }
+.procr-mission { background: #F6F0FC; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.procr-mission small { color: #6B4E94; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; font-size: 12px; }
+.procr-mission b { font-size: 17px; color: var(--ink); }
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+/* todo botão com o tique háptico precisa conter o switch invisível */
+.btn, .chips button, .action-list > button, .rest-toggle, .level-seg button { position: relative; }
