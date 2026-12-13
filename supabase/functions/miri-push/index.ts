@@ -1,5 +1,6 @@
 // Miri: envia lembretes (Declarative Web Push) do que ainda está pendente, no horário de Londres.
 // Chamado pelo Cron a cada minuto com o cabeçalho x-cron-secret, ou pelo app (usuária logada) com {"test": true}.
+// Também marca sozinho o hábito de inglês quando ela conclui o estudo no frase a frase.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import webpush from 'npm:web-push@3.6.7'
 import { plannedFor, type DayState } from '../_shared/calc.ts'
