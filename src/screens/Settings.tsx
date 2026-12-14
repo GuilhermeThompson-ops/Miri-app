@@ -65,7 +65,6 @@ export function Settings({ email }: { email: string }) {
 
   return (
     <div className="settings">
-      <header className="top"><div><p className="eyebrow">Make it yours</p><h1>Settings</h1></div></header>
 
       <div className="card reminder-card">
         <Puppy size={52} />

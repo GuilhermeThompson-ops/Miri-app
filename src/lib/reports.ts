@@ -72,7 +72,9 @@ export interface Summary {
 }
 
 export function summarize(days: DayReport[], from: string, to: string): Summary {
-  const counted = days.filter((d) => !d.score.rest && d.score.planned > 0)
+  // hoje ainda não acabou: só entra na conta quando já virou dia bom (não pune a manhã)
+  const now = dayKey()
+  const counted = days.filter((d) => !d.score.rest && d.score.planned > 0 && (d.day !== now || d.score.good))
   const good = counted.filter((d) => d.score.good).length
   return {
     from, to, counted: counted.length, goodDays: good,

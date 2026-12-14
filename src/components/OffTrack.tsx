@@ -4,13 +4,16 @@ import { Tick } from './Tick'
 import { toast } from './Toast'
 import { haptic } from '../lib/haptics'
 import { requestFocus, type FocusRequest } from '../lib/focus'
-import { setDayState } from '../lib/logic'
+import { setDayState, type HabitItem, type TimelineItem } from '../lib/logic'
+import { LevelPicker, PendingList } from './DayControls'
+import type { Level } from '../lib/calc'
 
 // Cada motivo: o que está acontecendo (sem culpa), uma estratégia e uma missão de 1 toque.
 // Por dentro: começar pequeno (2 a 5 min), tirar a tentação do caminho, nível mínimo, nunca falhar duas vezes.
 // Nada disso é gravado nem vai para a IA: é só entre ela e o app.
 type Reason = { id: string; emoji: string; label: string; truth: string; mission: string; cta: string; act: (ctx: Ctx) => void | Promise<void> }
 type Ctx = { day: string; next?: FocusRequest | null; openReorganize: () => void }
+type Props = { open: boolean; onClose: () => void; day: string; next?: FocusRequest | null; level: Level; rest: boolean; timeline: TimelineItem[]; habits: HabitItem[]; onPickItem: (id: string) => void }
 
 const REASONS: Reason[] = [
   { id: 'tired', emoji: '😴', label: 'I’m tired', truth: 'Tired brains say no to big things, but yes to tiny ones.',
@@ -33,22 +36,39 @@ const REASONS: Reason[] = [
     act: async ({ day }) => { await setDayState(day, { level: 'minimum', rest: false }); toast('Comeback mode on. One small thing 🌱') } },
 ]
 
-export function Procrastinating({ open, onClose, day, next, openReorganize }: { open: boolean; onClose: () => void } & Ctx) {
+/** Off track?: a única porta de socorro. Primeiro como ela está, depois mudar o plano. */
+export function OffTrack({ open, onClose, day, next, level, rest, timeline, habits, onPickItem }: Props) {
   const [pick, setPick] = useState<Reason | null>(null)
-  const close = () => { setPick(null); onClose() }
+  const [mode, setMode] = useState<'menu' | 'plan'>('menu')
+  const close = () => { setPick(null); setMode('menu'); onClose() }
+  const title = pick ? `${pick.emoji} ${pick.label}` : mode === 'plan' ? 'What changed today?' : 'What’s going on?'
   return (
-    <Sheet open={open} onClose={close} title={pick ? `${pick.emoji} ${pick.label}` : 'What’s going on?'}>
-      {!pick ? (
-        <div className="action-list">
-          <p className="small muted">No judgment. Pick what feels true right now.</p>
-          {REASONS.map((r) => <button key={r.id} onClick={() => { haptic(); setPick(r) }}><span aria-hidden>{r.emoji}</span> {r.label}<Tick /></button>)}
-        </div>
-      ) : (
+    <Sheet open={open} onClose={close} title={title}>
+      {pick ? (
         <div className="procr">
           <p className="procr-truth">{pick.truth}</p>
           <div className="procr-mission"><small>Your mission</small><b>{pick.mission}</b></div>
-          <button className="btn primary wide" onClick={async () => { haptic(2); await pick.act({ day, next, openReorganize }); close() }}>{pick.cta}<Tick /></button>
+          <button className="btn primary wide" onClick={async () => { haptic(2); const p = pick; let stay = false; setPick(null); await p.act({ day, next, openReorganize: () => { stay = true; setMode('plan') } }); if (!stay) close() }}>{pick.cta}<Tick /></button>
           <button className="link small" onClick={() => setPick(null)}>Something else</button>
+        </div>
+      ) : mode === 'plan' ? (
+        <div className="offtrack">
+          <p className="small muted">Tap anything to move it, make it shorter or skip it just for today. Your weekly routine stays the same.</p>
+          <PendingList timeline={timeline} habits={habits} onPick={(id) => { close(); onPickItem(id) }} />
+          <button className="link small" onClick={() => setMode('menu')}>‹ Back</button>
+        </div>
+      ) : (
+        <div className="offtrack">
+          <p className="small muted">No judgment. It happens to everyone. Pick what feels true.</p>
+          <p className="action-sec">How I feel</p>
+          <div className="action-list">
+            {REASONS.map((r) => <button key={r.id} onClick={() => { haptic(); setPick(r) }}><span aria-hidden>{r.emoji}</span> {r.label}<Tick /></button>)}
+          </div>
+          <p className="action-sec">Change the plan</p>
+          <div className="action-list">
+            <button onClick={() => { haptic(); setMode('plan') }}><span aria-hidden>🔀</span> My plans changed<small>Move, shorten or skip things today</small><Tick /></button>
+          </div>
+          <LevelPicker day={day} level={level} rest={rest} onPicked={close} />
         </div>
       )}
     </Sheet>

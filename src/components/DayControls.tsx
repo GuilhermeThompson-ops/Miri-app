@@ -5,7 +5,6 @@ import { toast } from './Toast'
 import { haptic } from '../lib/haptics'
 import { addDays, shortDay, toMinutes } from '../lib/dates'
 import { adjustItem, setDayState, togglePriority, type HabitItem, type TimelineItem } from '../lib/logic'
-import { enablePush, pushSupported, sendTestPush } from '../lib/push'
 import type { Level } from '../lib/calc'
 
 // ---------- nível do dia ----------
@@ -15,23 +14,36 @@ const LEVEL_COPY: Record<Level, { label: string; hint: string }> = {
   minimum: { label: 'Minimum', hint: 'Just the essentials' },
 }
 
-export function LevelPicker({ day, level, rest }: { day: string; level: Level; rest: boolean }) {
+export function LevelPicker({ day, level, rest, onPicked }: { day: string; level: Level; rest: boolean; onPicked?: () => void }) {
   return (
     <section className="level-picker" aria-label="How much today">
       <div className="seg level-seg" role="radiogroup">
         {(['full', 'light', 'minimum'] as Level[]).map((l) => (
           <button key={l} role="radio" aria-checked={!rest && level === l} className={!rest && level === l ? 'on' : ''}
-            onClick={() => { haptic(); setDayState(day, { level: l, rest: false }); if (l !== 'full') toast(l === 'light' ? 'Light day. Small steps still grow flowers 🌿' : 'Minimum day. Showing up is the win 💖') }}>
+            onClick={() => { haptic(); setDayState(day, { level: l, rest: false }); toast(l === 'full' ? 'Full day. Let’s go 🌸' : l === 'light' ? 'Light day. Small steps still grow flowers 🌿' : 'Minimum day. Showing up is the win 💖'); onPicked?.() }}>
             <b>{LEVEL_COPY[l].label}</b><small>{LEVEL_COPY[l].hint}</small><Tick />
           </button>
         ))}
       </div>
       <button className={`rest-toggle ${rest ? 'on' : ''}`} aria-pressed={rest}
-        onClick={() => { haptic(); setDayState(day, { rest: !rest }); if (!rest) toast('Rest day saved. Your streak is safe 🌙') }}>
+        onClick={() => { haptic(); setDayState(day, { rest: !rest }); toast(rest ? 'Back to your plan 🌸' : 'Rest day saved. Your streak is safe 🌙'); onPicked?.() }}>
         🌙 {rest ? 'Resting today · tap to undo' : 'Make it a rest day'}<Tick />
       </button>
     </section>
   )
+}
+
+/** Chip pequeno no topo do Today: mostra o nível do dia e abre a troca. */
+export function DayChip({ day, level, rest }: { day: string; level: Level; rest: boolean }) {
+  const [open, setOpen] = useState(false)
+  const label = rest ? '🌙 Rest day' : level === 'full' ? '🌸 Full day' : level === 'light' ? '🌿 Light day' : '💖 Minimum day'
+  return <>
+    <button className="day-chip" onClick={() => { haptic(); setOpen(true) }} aria-label={`${label}. Change how much today`}>{label} <span aria-hidden>▾</span><Tick /></button>
+    <Sheet open={open} onClose={() => setOpen(false)} title="How much today?">
+      <p className="small muted center">Pick what fits today. Light and Minimum still count as good days.</p>
+      <LevelPicker day={day} level={level} rest={rest} onPicked={() => setOpen(false)} />
+    </Sheet>
+  </>
 }
 
 export function RestCard() {
@@ -55,19 +67,24 @@ export function pickNext(timeline: TimelineItem[], nowMin: number) {
   return null
 }
 
-export function NextUp({ next, onDone, onMore, onStart }: { next: ReturnType<typeof pickNext>; onDone: (t: TimelineItem) => void; onMore: (t: TimelineItem) => void; onStart: (t: TimelineItem) => void }) {
+const range = (t: TimelineItem) => t.start ? `${t.start}${t.end ? `-${t.end}` : ''}` : 'Anytime'
+
+/** Right now: uma coisa só em destaque. Start abre o cronômetro já com a tarefa. */
+export function NextUp({ next, after, onDone, onMore, onStart }: { next: ReturnType<typeof pickNext>; after?: TimelineItem; onDone: (t: TimelineItem) => void; onMore: (t: TimelineItem) => void; onStart: (t: TimelineItem) => void }) {
   if (!next) return null
   const { item, when } = next
-  const label = when === 'now' ? 'Right now' : when === 'late' ? 'Still waiting' : `Next · ${item.start ?? 'anytime'}`
+  const label = when === 'now' ? `Right now · ${range(item)}` : when === 'late' ? 'Still waiting for you' : `Up next · ${range(item)}`
   return (
-    <section className="card next-up" aria-label="Next up">
+    <section className="card next-up" aria-label="Right now">
       <p className="next-label">{label}</p>
       <div className="next-main"><span className="next-emoji" aria-hidden>{item.emoji}</span><b>{item.name}</b></div>
+      {item.minutes ? <p className="next-mins">{item.minutes} min today</p> : null}
       <div className="next-actions">
         <button className="btn primary" onClick={() => { haptic(); onStart(item) }}>▶ Start<Tick /></button>
         <button className="btn soft" onClick={() => onDone(item)}>Done ✓<Tick /></button>
+        <button className="btn soft more" aria-label="More options" onClick={() => { haptic(); onMore(item) }}>⋯<Tick /></button>
       </div>
-      <button className="link small next-later" onClick={() => { haptic(); onMore(item) }}>Not now</button>
+      {after && <p className="next-after">Then: {after.emoji} {after.name}{after.start ? ` at ${after.start}` : ''}</p>}
     </section>
   )
 }
@@ -76,22 +93,22 @@ export function NextUp({ next, onDone, onMore, onStart }: { next: ReturnType<typ
 export function Priorities({ ids, timeline, habits, onPick }: { ids: string[]; timeline: TimelineItem[]; habits: HabitItem[]; onPick: () => void }) {
   const find = (id: string) => {
     const t = timeline.find((x) => x.id === id)
-    if (t) return { name: t.name, emoji: t.emoji, done: t.done }
+    if (t) return { id, name: t.name, emoji: t.emoji, done: t.done }
     const h = habits.find((x) => x.habit.id === id)
-    return h ? { name: h.habit.name, emoji: h.habit.emoji || '🌱', done: h.done } : null
+    return h ? { id, name: h.habit.name, emoji: h.habit.emoji || '🌱', done: h.done } : null
   }
-  const items = ids.map(find).filter(Boolean) as { name: string; emoji: string; done: boolean }[]
-  if (!items.length) return <button className="link small pick-top" onClick={onPick}>⭐ Pick your top 3 for today</button>
+  const items = ids.map(find).filter(Boolean) as { id: string; name: string; emoji: string; done: boolean }[]
+  if (!items.length) return <button className="pick-top" onClick={() => { haptic(); onPick() }}>⭐ Pick your top 3 for today<Tick /></button>
   return (
-    <section className="card top3" aria-label="Top 3 today">
-      <div className="top3-head"><h3 className="card-title">Top 3 today</h3><button className="link small" onClick={onPick}>Change</button></div>
-      <ol>{items.map((i) => <li key={i.name} className={i.done ? 'done' : ''}><span aria-hidden>{i.emoji}</span>{i.name}{i.done && <span className="sr-only"> (done)</span>}</li>)}</ol>
+    <section className="top3-row" aria-label="Top 3 today">
+      {items.map((i) => <button key={i.id} className={i.done ? 'done' : ''} onClick={() => { haptic(); onPick() }}>
+        <span aria-hidden>{i.done ? '💖' : '⭐'}</span><b>{i.name}</b>{i.done && <span className="sr-only"> (done)</span>}<Tick /></button>)}
     </section>
   )
 }
 
 // ---------- ações de um item ----------
-type Target = { id: string; name: string; emoji: string; start?: string | null; skipped?: boolean; from?: string; editable: boolean }
+export type Target = { id: string; name: string; emoji: string; start?: string | null; skipped?: boolean; from?: string; editable: boolean; done?: boolean; start_focus?: () => void; toggle?: () => void }
 
 export function ItemActions({ target, day, priorities, onClose, onEdit }: { target: Target | null; day: string; priorities: string[]; onClose: () => void; onEdit: () => void }) {
   const [mode, setMode] = useState<'menu' | 'time' | 'short'>('menu')
@@ -106,18 +123,20 @@ export function ItemActions({ target, day, priorities, onClose, onEdit }: { targ
     <Sheet open={!!target} onClose={close} title={`${target.emoji} ${target.name}`}>
       {mode === 'menu' && (
         <div className="action-list">
+          {target.start_focus && !target.done && <button onClick={() => { haptic(); close(); target.start_focus!() }}>▶ Start with focus timer</button>}
+          {target.toggle && <button onClick={() => { close(); target.toggle!() }}>{target.done ? '↩️ Not done yet' : '✓ Mark as done'}</button>}
           <button onClick={async () => {
             haptic(); const r = await togglePriority(day, target.id)
             toast(r === 'full' ? 'Top 3 is full. Remove one first 💭' : r === 'added' ? 'Added to your top 3 ⭐' : 'Removed from top 3'); if (r !== 'full') close()
           }}>⭐ {isTop ? 'Remove from top 3' : 'Make it a top 3'}</button>
+          <p className="action-sec">Only today</p>
           {target.start !== undefined && <button onClick={() => { setTime(target.start || '12:00'); setMode('time') }}>🕐 Do it at another time</button>}
           <button onClick={() => setMode('short')}>⏳ Shorter version today</button>
           <button onClick={() => act(() => adjustItem(day, target.id, { to_day: tomorrow, skip: false }), `Moved to ${shortDay(tomorrow)} 📅`)}>📅 Move to tomorrow</button>
           {target.skipped
             ? <button onClick={() => act(() => adjustItem(day, target.id, null), 'Back on today’s list 🌷')}>↩️ Undo skip</button>
             : <button onClick={() => act(() => adjustItem(day, target.id, { skip: true }), 'Skipped for today. Tomorrow we go again 💪')}>🙈 Skip today</button>}
-          {target.editable && <button onClick={() => { close(); onEdit() }}>✏️ Edit for every week</button>}
-          <p className="hint">This only changes this day. Your weekly routine stays the same.</p>
+          {target.editable && <><p className="action-sec">Every week</p><button onClick={() => { close(); onEdit() }}>✏️ Edit in my routine</button></>}
         </div>
       )}
       {mode === 'time' && (
@@ -137,51 +156,47 @@ export function ItemActions({ target, day, priorities, onClose, onEdit }: { targ
   )
 }
 
-/** Reorganizar: lista o que ainda falta, cada item abre as ações. */
-export function Reorganize({ open, onClose, timeline, habits, onPick, onLevel }: {
-  open: boolean; onClose: () => void; timeline: TimelineItem[]; habits: HabitItem[]
-  onPick: (t: Target) => void; onLevel: () => void
-}) {
+/** O que ainda falta hoje: cada item abre as opções (mover, encurtar, pular). */
+export function PendingList({ timeline, habits, onPick }: { timeline: TimelineItem[]; habits: HabitItem[]; onPick: (id: string) => void }) {
   const pending = [
-    ...timeline.filter((t) => !t.done).map((t) => ({ id: t.id, name: t.name, emoji: t.emoji, start: t.start, skipped: t.skipped, from: t.from, editable: true })),
-    ...habits.filter((h) => !h.done).map((h) => ({ id: h.habit.id, name: h.habit.name, emoji: h.habit.emoji || '🌱', start: undefined as string | null | undefined, skipped: h.skipped, from: h.from, editable: true })),
+    ...timeline.filter((t) => !t.done).map((t) => ({ id: t.id, name: t.name, emoji: t.emoji, note: t.skipped ? 'skipped' : t.start ?? '' })),
+    ...habits.filter((h) => !h.done).map((h) => ({ id: h.habit.id, name: h.habit.name, emoji: h.habit.emoji || '🌱', note: h.skipped ? 'skipped' : 'anytime' })),
   ]
+  if (!pending.length) return <p className="empty">Everything is done or out of the way. Look at you 🌸</p>
   return (
-    <Sheet open={open} onClose={onClose} title="Reorganize today">
-      <button className="btn soft wide" onClick={() => { onClose(); onLevel() }}>🌿 Too much today? Switch to Light or Minimum</button>
-      {pending.length === 0 ? <p className="empty">Everything is done or out of the way. Look at you 🌸</p> : (
-        <ul className="list reorg">
-          {pending.map((p) => (
-            <li key={p.id}><button onClick={() => { haptic(); onPick(p) }}>
-              <span aria-hidden>{p.emoji}</span><b>{p.name}</b><small>{p.skipped ? 'skipped' : p.start ?? ''}</small><span aria-hidden>›</span>
-            </button></li>
-          ))}
-        </ul>
-      )}
-    </Sheet>
+    <ul className="list reorg">
+      {pending.map((p) => (
+        <li key={p.id}><button onClick={() => { haptic(); onPick(p.id) }}>
+          <span aria-hidden>{p.emoji}</span><b>{p.name}</b><small>{p.note}</small><span aria-hidden>›</span>
+        </button></li>
+      ))}
+    </ul>
   )
 }
 
-// ---------- lembretes ----------
-/** Lembretes desligados: pede com um toque (o iOS só deixa pedir a partir de um toque). */
-export function RemindersNudge() {
-  const [perm, setPerm] = useState(() => (typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'))
-  const [busy, setBusy] = useState(false)
-  if (!pushSupported() || perm === 'granted') return null
-  if (perm === 'denied') return <p className="hint">Reminders are blocked. To turn them on: iPhone Settings › Notifications › Miri.</p>
+/** Escolher o top 3: toca para pôr ou tirar a estrela. */
+export function TopPicker({ open, onClose, day, ids, timeline, habits }: { open: boolean; onClose: () => void; day: string; ids: string[]; timeline: TimelineItem[]; habits: HabitItem[] }) {
+  const items = [
+    ...timeline.filter((t) => !t.skipped).map((t) => ({ id: t.id, name: t.name, emoji: t.emoji, note: t.start ?? '', done: t.done })),
+    ...habits.filter((h) => !h.skipped).map((h) => ({ id: h.habit.id, name: h.habit.name, emoji: h.habit.emoji || '🌱', note: 'anytime', done: h.done })),
+  ]
   return (
-    <section className="card nudge">
-      <b>Want me to nudge you? 🔔</b>
-      <p>Only about what’s still open, at the right time.</p>
-      <button className="btn primary" disabled={busy} onClick={async () => {
-        haptic(); setBusy(true)
-        try {
-          const r = await enablePush()
-          setPerm(r === 'granted' ? 'granted' : r === 'denied' ? 'denied' : 'unsupported')
-          if (r === 'granted') { toast('Reminders ON! I’ll be watching 👀'); await sendTestPush() }
-        } catch { toast('Couldn’t turn reminders on. Try again in a moment 💭') }
-        setBusy(false)
-      }}>Turn on reminders</button>
-    </section>
+    <Sheet open={open} onClose={onClose} title="Your top 3 today">
+      <p className="small muted center">The three that would make today feel like a win.</p>
+      <ul className="list reorg">
+        {items.map((p) => {
+          const on = ids.includes(p.id)
+          return (
+            <li key={p.id}><button aria-pressed={on} onClick={async () => {
+              haptic(); const r = await togglePriority(day, p.id)
+              if (r === 'full') toast('Top 3 is full. Tap one to remove it first 💭')
+              else if (r === 'added' && ids.length === 2) { toast('Top 3 set. You’ve got this ⭐'); onClose() }
+            }}>
+              <span aria-hidden>{p.emoji}</span><b>{p.name}</b><small>{p.note}</small><span aria-hidden className={`star ${on ? 'on' : ''}`}>{on ? '⭐' : '☆'}</span><Tick />
+            </button></li>
+          )
+        })}
+      </ul>
+    </Sheet>
   )
 }
