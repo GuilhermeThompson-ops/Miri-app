@@ -22,7 +22,7 @@ function plant(s: DayScore | undefined, day: string) {
 }
 
 /** Jardim do mês: cada dia vira uma plantinha que cresce com o quanto ela cumpriu. Semana perfeita de um hábito = flor especial. */
-export function Garden({ data, scores, today, monthLabel }: { data: Hist; scores: Map<string, DayScore>; today: string; monthLabel: string }) {
+export function Garden({ data, scores, today, monthLabel, mode = 'month' }: { data: Hist; scores: Map<string, DayScore>; today: string; monthLabel: string; mode?: 'month' | 'week' }) {
   const first = data.days[0]
   const lead = (weekdayOf(first) + 6) % 7
   const perfectDays = [...scores.values()].filter((s) => !s.rest && s.planned > 0 && s.done === s.planned).length
@@ -50,7 +50,7 @@ export function Garden({ data, scores, today, monthLabel }: { data: Hist; scores
     <div className="garden-wrap">
       <div className="garden card">
         <div className="garden-head">
-          <h3 className="card-title">{monthLabel} garden</h3>
+          <h3 className="card-title">{mode === 'week' ? 'This week’s garden' : `${monthLabel} garden`}</h3>
           <span className="garden-count">🌸 {flowers} · ✨ {perfectDays}</span>
         </div>
         <div className="garden-grid">
@@ -72,24 +72,19 @@ export function Garden({ data, scores, today, monthLabel }: { data: Hist; scores
           })}
         </div>
         {flowers >= 5 && <div className="garden-pup" aria-hidden>🐶</div>}
-        <p className="small muted garden-hint">Everything you finish waters today’s plant. Good days (80% or your Minimum) bloom 🌸</p>
-      </div>
-
-      <h3 className="section-title">Weekly flower beds</h3>
-      {weeks.map((w) => (
-        <div className="bed card" key={w.start}>
-          <div className="bed-head"><b>Week of {shortDay(w.start).replace(/^\w+ /, '')}</b>{w.tree && <span className="tree">🌳 perfect week!</span>}</div>
-          {w.blooms.length ? (
+        {mode === 'week' && weeks[0] && <div className="bed-in">
+          <div className="bed-head"><b>Habit flowers</b>{weeks[0].tree && <span className="tree">🌳 perfect week!</span>}</div>
+          {weeks[0].blooms.length ? (
             <div className="bed-row">
-              {w.blooms.map(({ h, emoji }, i) => (
-                <span key={h.id} className="bloom" style={{ animationDelay: `${i * 70}ms` }} title={h.name}>
-                  <i>{emoji}</i><small>{h.name}</small>
-                </span>
+              {weeks[0].blooms.map(({ h, emoji }, i) => (
+                <span key={h.id} className="bloom" style={{ animationDelay: `${i * 70}ms` }} title={h.name}><i>{emoji}</i><small>{h.name}</small></span>
               ))}
             </div>
-          ) : <p className="small muted">{w.complete ? 'No full-week habits here. This week we fight back! 💪' : 'Do a habit every scheduled day this week to grow its flower 🌱'}</p>}
-        </div>
-      ))}
+          ) : <p className="small muted">Do a habit on every day it’s planned this week and it grows a flower here 🌱</p>}
+        </div>}
+        <p className="small muted garden-hint">Everything you finish waters that day’s plant. Good days (80% or your Minimum) bloom 🌸</p>
+      </div>
+
     </div>
   )
 }

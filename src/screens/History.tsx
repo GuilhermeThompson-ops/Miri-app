@@ -7,102 +7,110 @@ import { Garden } from '../components/Garden'
 import { RewardsView } from './Rewards'
 import { GoalsView } from '../components/Goals'
 import { allTimeBadges, report, type Summary } from '../lib/reports'
+import { loadRewards } from '../lib/goals'
+import { Header } from '../components/Header'
+import { Sheet } from '../components/Sheet'
+import { Tick } from '../components/Tick'
 
-type Range = 'garden' | 'report' | 'goals' | 'badges' | 'rewards'
 type Period = 'week' | 'month' | 'year'
 const level = (r: number) => (r <= 0 ? 0 : r < 0.34 ? 1 : r < 0.67 ? 2 : r < 1 ? 3 : 4)
 
+/** Progress: um seletor de período e uma página que rola. Jardim primeiro, números, metas, conquistas. */
 export function History() {
-  const [range, setRange] = useState<Range>('garden')
   const [period, setPeriod] = useState<Period>('week')
-  const view: Period | 'garden' | 'other' = range === 'report' ? period : range === 'garden' ? 'garden' : 'other'
+  const [trophies, setTrophies] = useState<'badges' | 'treats' | null>(null)
   const today = dayKey()
   const ws = weekStart(today)
   const monthEnd = addDays(addDays(today.slice(0, 8) + '28', 4).slice(0, 8) + '01', -1)
-  const from = view === 'week' ? ws : view === 'month' || view === 'garden' || view === 'other' ? today.slice(0, 8) + '01' : addDays(today, -364)
-  const to = view === 'week' ? addDays(ws, 6) : view === 'garden' || view === 'other' ? monthEnd : today
+  const from = period === 'week' ? ws : period === 'month' ? today.slice(0, 8) + '01' : addDays(today, -364)
+  const to = period === 'week' ? addDays(ws, 6) : period === 'month' ? monthEnd : today
   const data = useLiveQuery(async () => {
     const h = await habitHistory(from, to)
-    const st = await Promise.all(h.habits.map(async (hb) => ({ h: hb, ...(await streaks(hb, today)) })))
+    const st = period === 'week' ? await Promise.all(h.habits.map(async (hb) => ({ h: hb, ...(await streaks(hb, today)) }))) : []
     const rep = await report(from, to > today ? today : to, today)
     return { ...h, st, rep }
-  }, [from, to, today])
-  const badges = useLiveQuery(() => (range === 'badges' ? allTimeBadges(today) : Promise.resolve(null)), [range, today])
-
-
+  }, [from, to, today, period])
+  const badges = useLiveQuery(() => allTimeBadges(today), [today])
+  const rewards = useLiveQuery(() => loadRewards(today), [today])
+  const lastBadge = badges?.filter((b) => b.got).pop()
+  const nextTreat = rewards?.filter((v) => v.state !== 'redeemed').sort((a, b) => (a.state === 'unlocked' ? -1 : b.state === 'unlocked' ? 1 : (a.r.goal - a.done) - (b.r.goal - b.done)))[0]
   return (
     <div className="history">
-      <header className="top"><div><p className="eyebrow">Consistency is cute</p><h1>Progress</h1></div></header>
-      <div className="seg tabs5">
-        {(['garden', 'report', 'goals', 'badges', 'rewards'] as Range[]).map((r) => <button key={r} className={range === r ? 'on' : ''} onClick={() => { haptic(); setRange(r) }}>{r[0].toUpperCase() + r.slice(1)}</button>)}
+      <Header eyebrow="Consistency is cute" title="Progress" />
+      <div className="seg period-seg" role="tablist" aria-label="Period">
+        {(['week', 'month', 'year'] as Period[]).map((p) => <button key={p} role="tab" aria-selected={period === p} className={period === p ? 'on' : ''} onClick={() => { haptic(); setPeriod(p) }}>{p === 'week' ? 'Week' : p === 'month' ? 'Month' : 'Year'}<Tick /></button>)}
       </div>
 
-      {range === 'rewards' ? <RewardsView /> : range === 'goals' ? <GoalsView /> : range === 'badges' ? <Badges list={badges} /> : <>
-      {range === 'report' && <div className="seg small period-seg">
-        {(['week', 'month', 'year'] as Period[]).map((p) => <button key={p} className={period === p ? 'on' : ''} onClick={() => { haptic(); setPeriod(p) }}>{p === 'week' ? 'This week' : p === 'month' ? 'This month' : 'Last 12 months'}</button>)}
-      </div>}
-      {range === 'report' && data && <ReportCard now={data.rep.now} before={data.rep.before} period={period} />}
-
-      {range === 'garden' && data && <Garden data={data} scores={new Map(data.rep.days.map((d) => [d.day, d.score]))} today={today} monthLabel={MONTHS[Number(today.slice(5, 7)) - 1]} />}
-
-      {view === 'week' && data && (
-        <div className="card">
-          <div className="wk-grid" style={{ gridTemplateColumns: `minmax(0,1fr) repeat(7, 28px)` }}>
-            <span />
-            {data.days.map((d) => <small key={d} className={d === today ? 'today-col' : ''}>{WEEKDAYS_LETTER[weekdayOf(d)]}</small>)}
-            {data.habits.map((h) => (
-              <div className="contents" key={h.id}>
-                <span className="wk-name">{h.emoji} {h.name}</span>
-                {data.days.map((d) => {
-                  const sch = data.isScheduled(h, d)
-                  const ok = sch && data.isDone(h, d)
-                  return <i key={d} className={`wk-cell ${!sch ? 'off' : ok ? 'ok' : d < today ? 'miss' : ''}`}>{ok ? '♥' : ''}</i>
-                })}
+      <div className="progress-cols">
+        <div>
+          {period !== 'year' && data && <Garden data={data} mode={period} scores={new Map(data.rep.days.map((d) => [d.day, d.score]))} today={today} monthLabel={MONTHS[Number(today.slice(5, 7)) - 1]} />}
+          {period === 'year' && data && (
+            <div className="card">
+              <h3 className="card-title">Your last 12 months</h3>
+              <div className="year">
+                {Array.from({ length: (weekdayOf(from) + 6) % 7 }, (_, i) => <span key={'e' + i} className="ly" />)}
+                {data.perDay.map((d) => <span key={d.day} title={shortDay(d.day)} className={`l${level(d.scheduled ? d.done / d.scheduled : 0)}`} />)}
               </div>
-            ))}
-          </div>
+              <Legend />
+            </div>
+          )}
+          {data && <ReportCard now={data.rep.now} before={data.rep.before} period={period} />}
         </div>
-      )}
 
-      {view === 'month' && data && (
-        <div className="card">
-          <h3 className="card-title">{MONTHS[Number(today.slice(5, 7)) - 1]}</h3>
-          <div className="cal">
-            {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((l, i) => <small key={i}>{l}</small>)}
-            {Array.from({ length: (weekdayOf(from) + 6) % 7 }, (_, i) => <span key={'e' + i} />)}
-            {data.perDay.map((d) => (
-              <span key={d.day} className={`cal-day l${d.day > today ? 'x' : level(d.scheduled ? d.done / d.scheduled : 0)} ${d.day === today ? 'is-today' : ''}`}>{Number(d.day.slice(8))}</span>
-            ))}
-          </div>
-          <Legend />
+        <div>
+          <button className="card trophies" onClick={() => { haptic(); setTrophies('badges') }}>
+            <span className="tr-emoji" aria-hidden>{lastBadge?.emoji || '🏅'}</span>
+            <span className="tr-text">
+              <b>{lastBadge ? lastBadge.title : 'Your first badge is close'}</b>
+              <small>{nextTreat ? (nextTreat.state === 'unlocked' ? `Treat ready: ${nextTreat.r.emoji} ${nextTreat.r.name} 🎉` : `Next treat: ${nextTreat.r.emoji} ${nextTreat.r.name}, ${nextTreat.r.goal - nextTreat.done} to go`) : 'Badges and treats'}</small>
+            </span>
+            <span className="chev" aria-hidden>›</span>
+          </button>
+
+          <h3 className="section-title">Goals</h3>
+          <GoalsView />
+
+          {period === 'week' && data && <>
+            <h3 className="section-title">Habits this week</h3>
+            <div className="card">
+              <div className="wk-grid" style={{ gridTemplateColumns: `minmax(0,1fr) repeat(7, 26px)` }}>
+                <span />
+                {data.days.map((d) => <small key={d} className={d === today ? 'today-col' : ''}>{WEEKDAYS_LETTER[weekdayOf(d)]}</small>)}
+                {data.habits.map((h) => (
+                  <div className="contents" key={h.id}>
+                    <span className="wk-name">{h.emoji} {h.name}</span>
+                    {data.days.map((d) => {
+                      const sch = data.isScheduled(h, d)
+                      const ok = sch && data.isDone(h, d)
+                      return <i key={d} className={`wk-cell ${!sch ? 'off' : ok ? 'ok' : d < today ? 'miss' : ''}`}>{ok ? '♥' : ''}</i>
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+            {data.st.some((x) => x.current > 0 || x.best > 0) && <>
+              <h3 className="section-title">Streaks</h3>
+              <ul className="list streaks">
+                {data.st.map(({ h, current, best }) => (
+                  <li key={h.id}><span className="li-emoji">{h.emoji}</span><div><b>{h.name}</b><small>best {best} {best === 1 ? 'day' : 'days'}</small></div>
+                    <span className={`streak ${current > 0 ? 'hot' : ''}`}>{current > 0 ? `🔥 ${current}` : '–'}</span></li>
+                ))}
+              </ul>
+            </>}
+          </>}
         </div>
-      )}
+      </div>
 
-      {view === 'year' && data && (
-        <div className="card">
-          <h3 className="card-title">Last 12 months</h3>
-          <div className="year">
-            {Array.from({ length: (weekdayOf(from) + 6) % 7 }, (_, i) => <span key={'e' + i} className="ly" />)}
-            {data.perDay.map((d) => <span key={d.day} title={shortDay(d.day)} className={`l${level(d.scheduled ? d.done / d.scheduled : 0)}`} />)}
-          </div>
-          <Legend />
+      <Sheet open={!!trophies} onClose={() => setTrophies(null)} title="Badges & treats">
+        <div className="seg small">
+          <button className={trophies === 'badges' ? 'on' : ''} onClick={() => setTrophies('badges')}>Badges<Tick /></button>
+          <button className={trophies === 'treats' ? 'on' : ''} onClick={() => setTrophies('treats')}>Treats<Tick /></button>
         </div>
-      )}
-
-      </>}
-      {range === 'report' && <>
-      <h3 className="section-title">Streaks</h3>
-      <ul className="list streaks">
-        {data?.st.map(({ h, current, best }) => (
-          <li key={h.id}><span className="li-emoji">{h.emoji}</span><div><b>{h.name}</b><small>best {best} {best === 1 ? 'day' : 'days'}</small></div>
-            <span className={`streak ${current > 0 ? 'hot' : ''}`}>{current > 0 ? `🔥 ${current}` : '–'}</span></li>
-        ))}
-      </ul>
-      </>}
+        {trophies === 'badges' ? <Badges list={badges} /> : <RewardsView />}
+      </Sheet>
     </div>
   )
 }
-
 function Legend() {
   return <div className="legend"><small>less</small>{[0, 1, 2, 3, 4].map((l) => <i key={l} className={`l${l}`} />)}<small>more</small></div>
 }
@@ -122,8 +130,9 @@ function ReportCard({ now, before, period }: { now: Summary; before: Summary; pe
   return (
     <section className="card report" aria-label="Report">
       <div className="report-hero">
-        <b>{Math.round(now.consistency * 100)}%</b>
-        <div><span>consistency</span><small>{now.goodDays} good {now.goodDays === 1 ? 'day' : 'days'} of {now.counted}</small><Delta now={now.consistency} before={before.consistency} pct period={period} /></div>
+        {now.counted === 0
+          ? <><b aria-hidden>🌱</b><div><span>Fresh start</span><small>Today joins the count as soon as it’s a good day</small></div></>
+          : <><b>{Math.round(now.consistency * 100)}%</b><div><span>consistency</span><small>{now.goodDays} good {now.goodDays === 1 ? 'day' : 'days'} of {now.counted}</small><Delta now={now.consistency} before={before.consistency} pct period={period} /></div></>}
       </div>
       <div className="report-grid">
         <div><b>{h(now.studyMin)}h</b><span>study time</span><Delta now={h(now.studyMin)} before={h(before.studyMin)} unit="h" period={period} /></div>

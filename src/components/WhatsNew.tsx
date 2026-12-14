@@ -4,24 +4,14 @@ import { haptic } from '../lib/haptics'
 
 // Novidades da versão: aparece uma vez, some com "Got it". Texto curto, para ela, sem jargão.
 export const WHATS_NEW = {
-  id: '0.11',
-  title: 'New: plan your day your way 🎀',
+  id: '0.12',
+  title: 'Miri got tidier 🎀',
   items: [
-    'Reminders your way: sweet or bossy, your own quiet time, and a Sunday recap. Find it in Settings 🔔',
-    'Exams and appointments can remind you 15 minutes to 1 day before, and the night before too 📌',
-    'A gentle dark look for the evenings 🌙 It follows your iPhone, or pick Light or Dark in Settings.',
-    'Study Hub: Functional Skills and General English, with your own categories. Tap ▶ to focus on one.',
-    'Reading is simple now: just the book’s name, a daily check, and a shelf of finished books 📚',
-    'Goals for the week, month or year. Most of them fill up by themselves.',
-    'Progress now has a Report: consistency, study hours, gym and reading days, compared with last week, month or year.',
-    'Your garden blooms on good days (80% or your Minimum). Badges celebrate milestones, including Comeback Girl 🦋',
-    'Focus timer: 5, 15, 25, 50 minutes or your own. Pause anytime, lock your phone, study minutes save themselves.',
-    'Feeling stuck? Tap “I’m procrastinating” for a tiny mission that gets you moving.',
-    'Choose Full, Light or Minimum each day. Minimum done still counts as a good day.',
-    'Hold any task to skip it, do it later, make it shorter or move it to tomorrow.',
-    'Pick your top 3, and see what’s next right at the top.',
-    'Rest days don’t break your streak. Pausing a task keeps your history safe.',
-    'Miri can now write fresh cheers for you each day. Turn it off in Settings anytime.',
+    'Today shows one thing at a time: what to do right now, with Start and Done.',
+    'Feeling stuck or plans changed? Tap “Off track?” and I’ll help you fix the day.',
+    'Tap any task’s name for options. Tap the circle to check it off.',
+    'Study has its own tab now: timer, categories, weekly goal and your book.',
+    'Plan shows your week day by day, with exams and appointments on top. Settings live in your initial, up in the corner.',
   ],
 }
 

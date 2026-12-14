@@ -55,6 +55,9 @@ export function FocusLayer() {
   const [, tick] = useState(0)
   const [finished, setFinished] = useState<{ s: FocusState; min: number } | null>(null)
   const finishing = useRef(false)
+  // escondido: vira uma barrinha acima das abas e ela pode usar o resto do app
+  const [mini, setMini] = useState(false)
+  useEffect(() => { if (!focus) setMini(false) }, [focus])
 
   const study = useLiveQuery(async () => {
     const [types, plan] = await Promise.all([db.study_session_types.toArray(), db.study_plan.toArray()])
@@ -123,8 +126,14 @@ export function FocusLayer() {
       </div>
     </Sheet>
 
-    {focus && (
+    {focus && mini && (
+      <button className="focus-mini" onClick={() => { haptic(); setMini(false) }} aria-label="Open the focus timer">
+        <span aria-hidden>{focus.pausedAt ? '⏸' : '⏱️'}</span><b>{fmtClock(remainingMs(focus))}</b><span className="fm-label">{focus.label}</span><span aria-hidden className="fm-open">⌃</span><Tick />
+      </button>
+    )}
+    {focus && !mini && (
       <div className="focus-screen" role="dialog" aria-modal="true" aria-label="Focus running">
+        <button className="focus-hide" onClick={() => { haptic(); setMini(true) }} aria-label="Hide timer, keep it running">⌄ Hide<Tick /></button>
         <p className="focus-label"><span aria-hidden>{focus.emoji}</span> {focus.label}</p>
         <Ring value={1 - remainingMs(focus) / (focus.durationMin * 60000)} size={230} stroke={14}>
           <b className="focus-clock" aria-live="off">{fmtClock(remainingMs(focus))}</b>
